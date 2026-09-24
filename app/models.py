@@ -1,0 +1,117 @@
+import enum
+from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Enum, Text
+from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
+from .database import Base
+
+
+class StatutCommande(str, enum.Enum):
+    VALIDEE = "Validée"
+    EN_ROUTE = "En route"
+    LIVREE = "Livrée"
+
+
+class Client(Base):
+    __tablename__ = "clients"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nom = Column(String(100), nullable=False)
+    prenom = Column(String(100), nullable=False)
+    telephone = Column(String(20), unique=True, index=True, nullable=False)
+    adresse = Column(String(255), nullable=True)
+    autres_infos = Column(Text, nullable=True)
+
+    # Soft Delete : on ne supprime jamais vraiment un client
+    is_deleted = Column(Boolean, default=False)
+
+    # Relation bidirectionnelle
+    commandes = relationship("Commande", back_populates="client")
+
+
+class Produit(Base):
+    __tablename__ = "produits"
+
+    id = Column(Integer, primary_key=True, index=True)
+    reference = Column(String(50), unique=True, index=True, nullable=False)
+    libelle = Column(String(150), nullable=False)
+    description = Column(Text, nullable=True)
+
+    # En Francs CFA, les décimales n'existent pas dans l'usage courant.
+    # [DÉDUIT] Un Integer est parfait pour éviter les bugs de précision des Floats.
+    prix_ht = Column(Integer, nullable=False)
+
+    qte_stock = Column(Integer, default=0, nullable=False)
+    is_deleted = Column(Boolean, default=False)
+
+
+class Commande(Base):
+    __tablename__ = "commandes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    reference = Column(String(50), unique=True, index=True, nullable=False)
+
+    # Utilisation de func.now() confie la gestion de l'heure au moteur SQL
+    date_creation = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    statut = Column(Enum(StatutCommande), default=StatutCommande.VALIDEE, nullable=False)
+    taux_tva = Column(Float, default=18.0, nullable=False)
+    montant_paye = Column(Integer, default=0, nullable=False)
+
+    client_id = Column(Integer, ForeignKey("clients.id"), nullable=False)
+
+    # Relations
+    client = relationship("Client", back_populates="commandes")
+    # cascade="all, delete-orphan" : Si on supprime une commande, on supprime physiquement ses lignes.
+    lignes = relationship("LigneCommande", back_populates="commande", cascade="all, delete-orphan")
+
+    # --- RÈGLES MÉTIER INTÉGRÉES AUX MODÈLES ---
+
+    @property
+    def total_ht(self) -> int:
+        return sum(ligne.quantite * ligne.prix_unitaire_ht_historise for ligne in self.lignes)
+
+    @property
+    def total_ttc(self) -> int:
+        return int(self.total_ht * (1 + (self.taux_tva / 100)))
+
+    @property
+    def statut_paiement(self) -> str:
+        """Déduit dynamiquement le statut financier de la commande."""
+        ttc = self.total_ttc
+        if self.montant_paye <= 0:
+            return "Non payé"
+        elif self.montant_paye >= ttc:
+            return "Soldé"
+        else:
+            return "Partiel"
+
+
+class LigneCommande(Base):
+    __tablename__ = "lignes_commande"
+
+    id = Column(Integer, primary_key=True, index=True)
+    commande_id = Column(Integer, ForeignKey("commandes.id"), nullable=False)
+    produit_id = Column(Integer, ForeignKey("produits.id"), nullable=False)
+
+    quantite = Column(Integer, nullable=False)
+
+    # [CONFIRMÉ] La Règle d'or : Copies figées
+    prix_unitaire_ht_historise = Column(Integer, nullable=False)
+    libelle_produit_historise = Column(String(150), nullable=False)
+
+    # Relations
+    commande = relationship("Commande", back_populates="lignes")
+    produit = relationship("Produit")
+    # Note : Pas besoin de back_populates sur Produit pour la V1 (inutile de lister
+    # toutes les lignes de commandes depuis un produit, ça surchargerait la RAM).
+
+# ==========================================
+# SÉCURITÉ : UTILISATEURS ET RÔLES
+# ==========================================
+class Utilisateur(Base):
+    __tablename__ = "utilisateurs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True) # Le nom de connexion (ex: "admin")
+    hashed_password = Column(String) # Le mot de passe crypté
+    role = Column(String, default="CAISSIER") # "ADMIN" ou "CAISSIER"
+    is_active = Column(Boolean, default=True)

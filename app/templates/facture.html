@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Librairie pour générer le PDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<!-- Styles spécifiques pour forcer le format A4 à l'impression -->
+<style>
+    @page {
+        size: A4;
+        margin: 0.5cm;
+    }
+    @media print {
+        body {
+            background-color: white !important;
+            -webkit-print-color-adjust: exact;
+            color-adjust: exact;
+        }
+        .card {
+            border: none !important;
+            box-shadow: none !important;
+        }
+        .d-print-none {
+            display: none !important;
+        }
+    }
+</style>
+
+<div class="container my-4">
+    <!-- LIGNE DES BOUTONS (Cachée à l'impression grâce à d-print-none) -->
+    <div class="d-flex justify-content-between mb-4 d-print-none">
+        <a href="/commandes/historique" class="btn btn-outline-secondary">← Retour à l'historique</a>
+        <div>
+            <!-- Bouton Impression classique -->
+            <button onclick="window.print()" class="btn btn-primary me-2">🖨️ Imprimer</button>
+            <!-- Nouveau Bouton PDF -->
+            <button onclick="telechargerPDF()" class="btn btn-danger">📄 Télécharger en PDF</button>
+        </div>
+    </div>
+
+    <!-- ZONE DE LA FACTURE (C'est cette zone exacte qui sera transformée en PDF) -->
+    <div class="card shadow-sm" id="zone-facture">
+        <div class="card-body p-5">
+
+            <!-- EN-TÊTE -->
+            <div class="row mb-5">
+                <!-- col-6 au lieu de col-sm-6 force la division 50/50 même sur papier -->
+                <div class="col-6">
+                    <img src="/static/images/logo_ets_rr.jpeg" alt="Logo ETS R.R." height="80" class="mb-3">
+                    <div class="text-muted">Abidjan, Côte d'Ivoire</div>
+                    <div class="text-muted">Contact: +225 _________________</div>
+                </div>
+                <div class="col-6 text-end">
+                    <h2 class="text-muted mb-1">FACTURE / REÇU</h2>
+                    <h4 class="text-primary fw-bold">{{ commande.reference }}</h4>
+                </div>
+            </div>
+
+            <!-- INFO CLIENT -->
+            <div class="row mb-5">
+                <div class="col-12">
+                    <div class="text-muted mb-1">Facturé à :</div>
+                    <h5 class="fw-bold">{{ commande.client.nom }} {{ commande.client.prenom }}</h5>
+                    <div>📞 {{ commande.client.telephone }}</div>
+                    {% if commande.client.adresse %}
+                    <div>📍 {{ commande.client.adresse }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- TABLEAU DES PRODUITS -->
+            <table class="table table-bordered mb-5">
+                <thead class="table-light">
+                    <tr>
+                        <th>Description du produit</th>
+                        <th class="text-end" style="width: 20%;">Prix Unitaire (HT)</th>
+                        <th class="text-center" style="width: 15%;">Quantité</th>
+                        <th class="text-end" style="width: 25%;">Montant (HT)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set total_ht = namespace(value=0) %}
+                    {% for ligne in lignes %}
+                    <tr>
+                        <td>{{ ligne.produit.libelle }}</td>
+                        <td class="text-end">{{ "{:,.0f}".format(ligne.prix_unitaire_ht_historise).replace(',', ' ') }}</td>
+                        <td class="text-center fw-bold">{{ ligne.quantite }}</td>
+                        <td class="text-end">{{ "{:,.0f}".format(ligne.quantite * ligne.prix_unitaire_ht_historise).replace(',', ' ') }}</td>
+                    </tr>
+                    {% set total_ht.value = total_ht.value + (ligne.quantite * ligne.prix_unitaire_ht_historise) %}
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <!-- TOTAUX -->
+            <div class="row mb-5">
+                <div class="col-7">
+                    <p class="text-muted fst-italic mt-5">Merci pour votre confiance.</p>
+                </div>
+                <div class="col-5">
+                    <table class="table table-sm table-borderless text-end">
+                        <tr>
+                            <td class="fw-bold">Total HT :</td>
+                            <td>{{ "{:,.0f}".format(total_ht.value).replace(',', ' ') }} FCFA</td>
+                        </tr>
+                        <tr>
+                            <td class="fw-bold">TVA ({{ commande.taux_tva }}%) :</td>
+                            <td>{{ "{:,.0f}".format(total_ht.value * commande.taux_tva / 100).replace(',', ' ') }} FCFA</td>
+                        </tr>
+                        <tr class="fs-5">
+                            <td class="fw-bold">Total TTC :</td>
+                            <td class="fw-bold text-dark">{{ "{:,.0f}".format(total_ht.value * (1 + commande.taux_tva / 100)).replace(',', ' ') }} FCFA</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- SIGNATURES -->
+            <div class="row mt-5 pt-4">
+                <div class="col-6 text-center">
+                    <h6 class="fw-bold mb-5">Signature du Client</h6>
+                    <div style="border-bottom: 1px dotted #000; width: 200px; margin: 0 auto; margin-top: 60px;"></div>
+                </div>
+                <div class="col-6 text-center">
+                    <h6 class="fw-bold mb-5">Le Gestionnaire</h6>
+                    <div style="border-bottom: 1px dotted #000; width: 200px; margin: 0 auto; margin-top: 60px;"></div>
+                </div>
+            </div>
+
+        </div> <!-- Fin card-body -->
+    </div> <!-- Fin card -->
+</div>
+
+<!-- Script de génération PDF -->
+<script>
+    function telechargerPDF() {
+        const element = document.getElementById('zone-facture');
+        const ref = "{{ commande.reference }}";
+
+        // Configuration du PDF (Format A4, pas de bordure navigateur, qualité max)
+        const opt = {
+            margin:       0.2, // marge en pouces
+            filename:     'Facture_' + ref + '.pdf',
+            image:        { type: 'jpeg', quality: 1 },
+            html2canvas:  { scale: 2, useCORS: true },
+            jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+        };
+
+        // Déclenche le téléchargement
+        html2pdf().set(opt).from(element).save();
+    }
+</script>
+{% endblock %}

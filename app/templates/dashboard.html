@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- IMPORT DE CHART.JS (Outil de graphique) -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="container-fluid py-2">
+    <div class="d-flex align-items-center mb-4">
+        <!-- On affiche le logo avec une hauteur fixe pour que ce soit propre -->
+        <img src="/static/images/logo_ets_rr.jpeg" alt="Logo ETS R.R." height="50" class="me-3">
+        <h3 class="mb-0 text-muted">Tableau de Bord Analytique</h3>
+    </div>
+
+    <!-- LIGNE 1 : Les Indicateurs Clés (KPIs) -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card text-white bg-primary shadow">
+                <div class="card-body">
+                    <h6 class="card-title text-uppercase text-white-50">Ventes du Mois ({{ mois_actuel }})</h6>
+                    <h2 class="mb-0 fw-bold">{{ "{:,.0f}".format(ca_mois).replace(',', ' ') }} FCFA</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-success shadow">
+                <div class="card-body">
+                    <h6 class="card-title text-uppercase text-white-50">Ventes Annuelles</h6>
+                    <h2 class="mb-0 fw-bold">{{ "{:,.0f}".format(ca_annee).replace(',', ' ') }} FCFA</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-white bg-secondary shadow">
+                <div class="card-body">
+                    <h6 class="card-title text-uppercase text-white-50">Total Commandes</h6>
+                    <h2 class="mb-0 fw-bold">{{ nb_commandes }} <span class="fs-5 fw-normal">factures</span></h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIGNE 2 : Le Graphique et les Alertes -->
+    <div class="row mb-4">
+        <!-- Le Graphique d'évolution -->
+        <div class="col-md-8">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white border-bottom-0 pt-3">
+                    <h5 class="mb-0 text-dark">📈 Évolution du Chiffre d'Affaires</h5>
+                </div>
+                <div class="card-body">
+                    <!-- C'est ici que Chart.js va dessiner le graphique -->
+                    <canvas id="salesChart" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerte Stock (déplacé ici) -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-danger h-100">
+                <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0">⚠️ Alertes Stock (<= 10)</h6>
+                    <a href="/produits/" class="btn btn-sm btn-light text-danger py-0 px-2">Gérer</a>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0 table-sm">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Produit</th>
+                                <th class="text-center">Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for produit in stock_critique %}
+                            <tr>
+                                <td>{{ produit.libelle }}</td>
+                                <td class="text-center fw-bold text-danger">{{ produit.qte_stock }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="2" class="text-center text-success py-4">✅ Stock optimal</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIGNE 3 : Le Palmarès des Clients -->
+    <div class="row">
+        <!-- Top 5 -->
+        <div class="col-md-6">
+            <div class="card shadow-sm border-success h-100">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">⭐ Top 5 Clients (Meilleurs CA)</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Client</th>
+                                <th class="text-end">CA Généré</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for client in top_clients %}
+                            <tr>
+                                <td class="fw-bold">{{ client.nom }}</td>
+                                <td class="text-end text-success fw-bold">{{ "{:,.0f}".format(client.montant).replace(',', ' ') }} FCFA</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="2" class="text-center text-muted py-4">Pas de données.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Flop 5 (Les moins rentables) -->
+        <div class="col-md-6">
+            <div class="card shadow-sm border-warning h-100">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0">📉 Flop 5 Clients (À relancer)</h5>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Client</th>
+                                <th class="text-end">CA Généré</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for client in flop_clients %}
+                            <tr>
+                                <td class="fw-bold text-muted">{{ client.nom }}</td>
+                                <td class="text-end text-warning fw-bold">{{ "{:,.0f}".format(client.montant).replace(',', ' ') }} FCFA</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="2" class="text-center text-muted py-4">Pas de données.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SCRIPT POUR DESSINER LE GRAPHIQUE -->
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        const ctx = document.getElementById('salesChart').getContext('2d');
+
+        // On récupère les données envoyées par Python de manière sécurisée
+        const labels = {{ chart_labels | safe }};
+        const data = {{ chart_data | safe }};
+
+        new Chart(ctx, {
+            type: 'line', // 'bar' pour des barres, 'line' pour une courbe
+            data: {
+                labels: labels, // Les mois (ex: "08/26", "09/26")
+                datasets: [{
+                    label: 'Chiffre d\'Affaires (FCFA)',
+                    data: data, // Les montants
+                    borderColor: '#0d6efd', // Bleu Bootstrap
+                    backgroundColor: 'rgba(13, 110, 253, 0.2)', // Bleu transparent sous la courbe
+                    borderWidth: 3,
+                    pointBackgroundColor: '#0d6efd',
+                    pointRadius: 5,
+                    fill: true, // Remplit l'espace sous la courbe
+                    tension: 0.3 // Arrondit les angles de la courbe
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false } // On cache la légende inutile ici
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return value.toLocaleString('fr-FR') + ' FCFA';
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

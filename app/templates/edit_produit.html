@@ -1,0 +1,27 @@
+<div class="card shadow-sm border-warning">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0">Modifier {{ produit.reference }}</h5>
+    </div>
+    <div class="card-body bg-light">
+        <form hx-post="/produits/{{ produit.id }}/edit" hx-target="body">
+            <div class="mb-3">
+                <label class="form-label">Libellé (*)</label>
+                <input type="text" class="form-control" name="libelle" value="{{ produit.libelle }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Prix HT (FCFA) (*)</label>
+                <input type="number" class="form-control" name="prix_ht" value="{{ produit.prix_ht }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Quantité en Stock (*)</label>
+                <input type="number" class="form-control" name="qte_stock" value="{{ produit.qte_stock }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" name="description" rows="2">{{ produit.description or '' }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-warning w-100 mb-2">Mettre à jour</button>
+            <button type="button" class="btn btn-outline-secondary w-100" hx-get="/produits/" hx-target="body">Annuler</button>
+        </form>
+    </div>
+</div>

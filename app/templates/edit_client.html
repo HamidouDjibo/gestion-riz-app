@@ -1,0 +1,35 @@
+<div class="card shadow-sm border-warning">
+    <div class="card-header bg-warning text-dark">
+        <h5 class="mb-0">Modifier le Client</h5>
+    </div>
+    <div class="card-body bg-light">
+        <!-- hx-post enverra les données modifiées pour mettre à jour la page complète (body) -->
+        <form hx-post="/clients/{{ client.id }}/edit" hx-target="body">
+            <div class="mb-3">
+                <label class="form-label">Nom (*)</label>
+                <input type="text" class="form-control" name="nom" value="{{ client.nom }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Prénom(s) (*)</label>
+                <input type="text" class="form-control" name="prenom" value="{{ client.prenom }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Téléphone (*)</label>
+                <input type="text" class="form-control" name="telephone" value="{{ client.telephone }}" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Adresse</label>
+                <input type="text" class="form-control" name="adresse" value="{{ client.adresse or '' }}">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Autres infos</label>
+                <textarea class="form-control" name="autres_infos" rows="3">{{ client.autres_infos or '' }}</textarea>
+            </div>
+
+            <button type="submit" class="btn btn-warning w-100 mb-2">Mettre à jour</button>
+
+            <!-- Le bouton Annuler recharge simplement la liste normale -->
+            <button type="button" class="btn btn-outline-secondary w-100" hx-get="/clients/" hx-target="body">Annuler</button>
+        </form>
+    </div>
+</div>

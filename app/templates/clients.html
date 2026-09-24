@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <!-- Colonne de gauche : Formulaire d'ajout -->
+    <div class="col-md-4" id="form-col">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Nouveau Client</h5>
+            </div>
+            <div class="card-body bg-light">
+                <!-- MAGIE HTMX : hx-post envoie les données à Python, hx-target met à jour toute la page (body) -->
+                <form hx-post="/clients/" hx-target="body">
+                    <div class="mb-3">
+                        <label class="form-label">Nom (*)</label>
+                        <input type="text" class="form-control" name="nom" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Prénom(s) (*)</label>
+                        <input type="text" class="form-control" name="prenom" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Téléphone (*)</label>
+                        <input type="text" class="form-control" name="telephone" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Adresse</label>
+                        <input type="text" class="form-control" name="adresse">
+                    </div>
+                    <!-- NOUVEAU : Le champ texte multiligne -->
+                    <div class="mb-3">
+                        <label class="form-label">Autres infos</label>
+                        <textarea class="form-control" name="autres_infos" rows="3" placeholder="Ex: Livrer le matin, contact de secours..."></textarea>
+                    </div>
+                    <!-- NOUVEAU : Le bouton est maintenant de type "submit" pour déclencher l'envoi -->
+                    <button type="submit" class="btn btn-primary w-100">Enregistrer</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Colonne de droite : Liste des clients -->
+    <div class="col-md-8">
+
+        <!-- NOUVEAU : L'en-tête avec la barre de recherche -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">Liste des clients</h4>
+            <div class="w-50">
+                <!-- MAGIE HTMX : À chaque frappe (keyup), on interroge Python et on rafraîchit la page -->
+                <input type="text" class="form-control" name="q"
+                       placeholder="🔍 Rechercher (nom, téléphone)..."
+                       hx-get="/clients/"
+                       hx-target="body"
+                       hx-trigger="keyup changed delay:300ms">
+            </div>
+        </div>
+
+        <div class="table-responsive bg-white border rounded shadow-sm">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Nom & Prénom(s)</th>
+                        <th>Téléphone</th>
+                        <th>Adresse</th>
+                        <th>Infos</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for client in clients %}
+                    <tr>
+                        <td><b>{{ client.nom }}</b> {{ client.prenom }}</td>
+                        <td>{{ client.telephone }}</td>
+                        <td>{{ client.adresse or '-' }}</td>
+                        <!-- On limite l'affichage des infos à 30 caractères pour ne pas casser le tableau -->
+                        <td title="{{ client.autres_infos }}">{{ (client.autres_infos | truncate(30)) if client.autres_infos else '-' }}</td>
+                        <td>
+                            <!-- hx-target="#form-col" dit à HTMX de remplacer la colonne de gauche -->
+                            <button class="btn btn-sm btn-outline-warning me-1"
+                                    hx-get="/clients/{{ client.id }}/edit"
+                                    hx-target="#form-col">
+                                Modifier
+                            </button>
+                            <!-- HTMX gère la requête DELETE et affiche une boîte de confirmation native -->
+                            <button class="btn btn-sm btn-outline-danger"
+                                    hx-delete="/clients/{{ client.id }}"
+                                    hx-confirm="Êtes-vous sûr de vouloir supprimer {{ client.nom }} {{ client.prenom }} ?"
+                                    hx-target="body">
+                                Supprimer
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-4">Aucun client trouvé.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
