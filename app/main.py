@@ -73,7 +73,7 @@ with DBSession(engine) as db_session:
     if not admin:
         compte_admin = models.Utilisateur(
             username="admin",
-            hashed_password=pwd_context.hash("admin123"),
+            hashed_password=pwd_context.hash("GhjU655267_jsTR86!G"),
             role="ADMIN"
         )
         db_session.add(compte_admin)
@@ -85,7 +85,7 @@ with DBSession(engine) as db_session:
     if not caissier:
         compte_caissier = models.Utilisateur(
             username="caissier",
-            hashed_password=pwd_context.hash("caisse123"),
+            hashed_password=pwd_context.hash("GFhh57èi4863GFu2F4"),
             role="CAISSIER"
         )
         db_session.add(compte_caissier)
