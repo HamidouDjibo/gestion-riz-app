@@ -17,18 +17,19 @@
         <a class="navbar-brand fw-bold" href="/">🌾 Gestion Riz</a>
 
         <!-- Le Bouton "Hamburger" qui apparaît sur mobile -->
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuMobile" aria-controls="menuMobile" aria-expanded="false" aria-label="Basculer la navigation">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuMobile"
+                aria-controls="menuMobile" aria-expanded="false" aria-label="Basculer la navigation">
             <span class="navbar-toggler-icon"></span>
         </button>
 
         <!-- Les onglets qui se cachent/s'affichent -->
         <div class="collapse navbar-collapse" id="menuMobile">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <!-- 1. Menus 100% INVISIBLES pour le Caissier -->
+                {% if request.session.get("role") == "ADMIN" %}
                 <li class="nav-item">
                     <a class="nav-link" href="/">Tableau de bord</a>
                 </li>
-                <!-- On n'affiche ces menus qu'aux ADMINS -->
-                {% if request.session.get("role") == "ADMIN" %}
                 <li class="nav-item">
                     <a class="nav-link" href="/clients/">Clients</a>
                 </li>
@@ -36,6 +37,8 @@
                     <a class="nav-link" href="/produits/">Produits</a>
                 </li>
                 {% endif %}
+
+                <!-- 2. Menus VISIBLES pour le Caissier (et l'Admin) -->
                 <li class="nav-item">
                     <a class="nav-link" href="/commandes/">Caisse & Commandes</a>
                 </li>
