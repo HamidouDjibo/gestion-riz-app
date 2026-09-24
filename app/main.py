@@ -1,4 +1,5 @@
 import json
+import os
 from fastapi import FastAPI, Request, Depends, Form
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -59,7 +60,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
 app.add_middleware(AuthMiddleware)
 
 # 3. On active EN DERNIER les Sessions (couche extérieure, qui s'exécutera en premier !)
-app.add_middleware(SessionMiddleware, secret_key="super-cle-secrete-gestion-riz-2026")
+SECRET_KEY = os.getenv("SECRET_KEY", "super-cle-secrete-gestion-riz-2026")
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
 # =========================================================
 # 3. CRÉATION DU COMPTE ADMIN AUTOMATIQUE
 # =========================================================

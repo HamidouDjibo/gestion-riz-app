@@ -1,33 +1,29 @@
 import os
-from pathlib import Path
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.ext.declarative import declarative_base
 
-# Définition des chemins absolus pour garantir la fiabilité
-# Cela permet de lancer le script depuis la racine du projet ou depuis /app
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+# Le système cherche s'il y a une adresse de base de données cloud
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-# [RECOMMANDATION] Création automatique du dossier 'data' pour éviter un crash au premier lancement
-DATA_DIR.mkdir(exist_ok=True)
-
-DATABASE_URL = f"sqlite:///{DATA_DIR}/gestion_riz.db"
-
-# L'argument check_same_thread=False est une spécificité requise par SQLite et FastAPI
-# pour éviter des erreurs lors des requêtes concurrentes.
-engine = create_engine(
-    DATABASE_URL, connect_args={"check_same_thread": False}
-)
+if DATABASE_URL:
+    # --- MODE CLOUD (PostgreSQL) ---
+    # Petite correction technique exigée par SQLAlchemy
+    if DATABASE_URL.startswith("postgres://"):
+        DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    engine = create_engine(DATABASE_URL)
+else:
+    # --- MODE LOCAL (SQLite) ---
+    # Si on ne trouve rien, on utilise ton fichier local habituel
+    SQLALCHEMY_DATABASE_URL = "sqlite:///./data/gestion_riz.db"
+    engine = create_engine(
+        SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
+    )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
 Base = declarative_base()
 
 def get_db():
-    """
-    Générateur de session de base de données.
-    S'assure que la connexion est fermée proprement après chaque requête HTTP.
-    """
     db = SessionLocal()
     try:
         yield db
