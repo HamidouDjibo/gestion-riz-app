@@ -3,6 +3,9 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from pathlib import Path
+
+from starlette.responses import RedirectResponse
+
 from app.services import enregistrer_mouvement
 from ..database import get_db
 from .. import models
