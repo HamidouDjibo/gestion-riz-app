@@ -2,6 +2,7 @@ import enum
 from sqlalchemy import Column, Integer, String, Float, Boolean, DateTime, ForeignKey, Enum, Text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+from datetime import datetime
 from .database import Base
 
 
@@ -42,6 +43,7 @@ class Produit(Base):
 
     qte_stock = Column(Integer, default=0, nullable=False)
     is_deleted = Column(Boolean, default=False)
+    mouvements = relationship("MouvementStock", back_populates="produit")
 
 
 class Commande(Base):
@@ -115,3 +117,24 @@ class Utilisateur(Base):
     hashed_password = Column(String) # Le mot de passe crypté
     role = Column(String, default="CAISSIER") # "ADMIN" ou "CAISSIER"
     is_active = Column(Boolean, default=True)
+
+
+class MouvementStock(Base):
+    __tablename__ = "mouvements_stock"
+
+    id = Column(Integer, primary_key=True, index=True)
+    produit_id = Column(Integer, ForeignKey("produits.id"))
+    utilisateur_id = Column(Integer, ForeignKey("utilisateurs.id"))
+    date_mouvement = Column(DateTime, default=datetime.utcnow)
+
+    # Ex: "ENTREE_MANUELLE", "SORTIE_MANUELLE", "PRODUCTION", "VENTE"
+    type_mouvement = Column(String, index=True)
+
+    quantite = Column(Integer)  # Ex: +50 ou -10
+    quantite_avant = Column(Integer)
+    quantite_apres = Column(Integer)
+    motif = Column(String, nullable=True)  # Le commentaire (facultatif)
+
+    # Liaisons avec les autres tables pour récupérer le nom du produit et de l'utilisateur
+    produit = relationship("Produit", back_populates="mouvements")
+    utilisateur = relationship("Utilisateur")
