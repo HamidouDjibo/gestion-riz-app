@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Historique des stocks : <span class="text-primary">{{ produit.libelle }}</span></h2>
+        <a href="/produits/" class="btn btn-secondary">Retour aux produits</a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h5 class="card-title mb-3">Stock Actuel : <span class="badge bg-success fs-5">{{ produit.qte_stock }}</span></h5>
+            
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Date & Heure</th>
+                            <th>Utilisateur</th>
+                            <th>Type d'action</th>
+                            <th>Avant</th>
+                            <th>Mouvement</th>
+                            <th>Après</th>
+                            <th>Motif</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for mouv in mouvements %}
+                        <tr>
+                            <!-- Affichage de la date formattée -->
+                            <td>{{ mouv.date_mouvement.strftime('%d/%m/%Y à %H:%M') }}</td>
+                            
+                            <!-- On affiche l'ID de l'utilisateur pour l'instant (on pourra ajouter son nom plus tard) -->
+                            <td>Utilisateur #{{ mouv.utilisateur_id }}</td>
+                            
+                            <td><span class="badge bg-secondary">{{ mouv.type_mouvement }}</span></td>
+                            
+                            <td class="text-muted">{{ mouv.quantite_avant }}</td>
+                            
+                            <!-- Couleur dynamique : Vert si positif, Rouge si négatif -->
+                            <td class="fw-bold {% if mouv.quantite > 0 %}text-success{% elif mouv.quantite < 0 %}text-danger{% endif %}">
+                                {% if mouv.quantite > 0 %}+{% endif %}{{ mouv.quantite }}
+                            </td>
+                            
+                            <td class="fw-bold">{{ mouv.quantite_apres }}</td>
+                            
+                            <td>{{ mouv.motif or '-' }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">Aucun historique disponible pour ce produit.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

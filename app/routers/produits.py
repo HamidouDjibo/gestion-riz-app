@@ -3,7 +3,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from pathlib import Path
-
+from app.services import enregistrer_mouvement
 from ..database import get_db
 from .. import models
 
@@ -89,7 +89,7 @@ def editer_produit_form(produit_id: int, request: Request, db: Session = Depends
     return templates.TemplateResponse(request=request, name="edit_produit.html", context={"produit": produit})
 
 
-# ==========================================
+## ==========================================
 # 5. ENREGISTRER LA MODIFICATION
 # ==========================================
 @router.post("/{produit_id}/edit")
@@ -104,12 +104,53 @@ def modifier_produit(
 ):
     produit = db.query(models.Produit).filter(models.Produit.id == produit_id).first()
     if produit:
+        # 1. Mise à jour des informations classiques
         produit.libelle = libelle
         produit.description = description
         produit.prix_ht = prix_ht
-        produit.qte_stock = qte_stock
-        db.commit()
+
+        # 2. Gestion intelligente du stock via la traçabilité
+        difference_stock = qte_stock - produit.qte_stock
+
+        if difference_stock != 0:
+            # On récupère l'ID de l'utilisateur connecté
+            utilisateur_id = request.session.get("user_id")
+
+            # Détermination du type de mouvement
+            type_mouv = "CORRECTION_AJOUT" if difference_stock > 0 else "CORRECTION_RETRAIT"
+
+            # Appel du moteur (qui va mettre à jour la quantité et faire le db.commit() global)
+            enregistrer_mouvement(
+                db=db,
+                produit=produit,
+                utilisateur_id=utilisateur_id,
+                type_mouvement=type_mouv,
+                quantite=difference_stock,
+                motif="Correction manuelle depuis la fiche produit"
+            )
+        else:
+            # Si seul le nom ou le prix a changé, on sauvegarde classiquement
+            db.commit()
 
     produits = db.query(models.Produit).filter(models.Produit.is_deleted == False).order_by(
         models.Produit.id.desc()).all()
     return templates.TemplateResponse(request=request, name="produits.html", context={"produits": produits})
+
+
+@router.get("/{produit_id}/historique")
+def voir_historique_produit(request: Request, produit_id: int, db: Session = Depends(get_db)):
+    produit = db.query(models.Produit).filter(models.Produit.id == produit_id).first()
+
+    if not produit:
+        return RedirectResponse(url="/produits/", status_code=303)
+
+    # On récupère tous les mouvements du produit, du plus récent au plus ancien
+    mouvements = db.query(models.MouvementStock).filter(
+        models.MouvementStock.produit_id == produit_id
+    ).order_by(models.MouvementStock.date_mouvement.desc()).all()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="historique_produit.html",
+        context={"produit": produit, "mouvements": mouvements}
+    )

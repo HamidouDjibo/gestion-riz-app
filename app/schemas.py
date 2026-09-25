@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional, List
+from datetime import datetime
 
 # ==========================================
 # SCHEMAS POUR LE CLIENT
@@ -41,3 +42,21 @@ class CommandeCreate(BaseModel):
     client_id: int
     taux_tva: float
     lignes: List[LignePanier]
+
+class MouvementStockBase(BaseModel):
+    type_mouvement: str
+    quantite: int
+    motif: Optional[str] = None
+
+class MouvementStockCreate(MouvementStockBase):
+    pass
+
+class MouvementStockResponse(MouvementStockBase):
+    id: int
+    produit_id: int
+    utilisateur_id: int
+    date_mouvement: datetime
+    quantite_avant: int
+    quantite_apres: int
+
+    model_config = {"from_attributes": True}
