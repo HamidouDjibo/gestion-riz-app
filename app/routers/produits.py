@@ -157,3 +157,36 @@ def voir_historique_produit(request: Request, produit_id: int, db: Session = Dep
         name="historique_produit.html",
         context={"produit": produit, "mouvements": mouvements}
     )
+
+
+# ==========================================
+# 6. AJUSTEMENT MANUEL DEPUIS L'HISTORIQUE
+# ==========================================
+@router.post("/{produit_id}/ajustement")
+def ajuster_stock_manuel(
+        produit_id: int,
+        request: Request,
+        quantite: int = Form(...),
+        motif: str = Form(...),
+        commentaire: str = Form(None),  # NOUVEAU
+        db: Session = Depends(get_db)
+):
+    produit = db.query(models.Produit).filter(models.Produit.id == produit_id).first()
+    if not produit:
+        return RedirectResponse(url="/produits/", status_code=303)
+
+    if quantite != 0:
+        utilisateur_id = request.session.get("user_id")
+        type_mouv = "AJUSTEMENT_POSITIF" if quantite > 0 else "AJUSTEMENT_NEGATIF"
+
+        enregistrer_mouvement(
+            db=db,
+            produit=produit,
+            utilisateur_id=utilisateur_id,
+            type_mouvement=type_mouv,
+            quantite=quantite,
+            motif=motif,
+            commentaire=commentaire  # NOUVEAU
+        )
+
+    return RedirectResponse(url=f"/produits/{produit_id}/historique", status_code=303)

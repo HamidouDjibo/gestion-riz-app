@@ -133,7 +133,8 @@ class MouvementStock(Base):
     quantite = Column(Integer)  # Ex: +50 ou -10
     quantite_avant = Column(Integer)
     quantite_apres = Column(Integer)
-    motif = Column(String, nullable=True)  # Le commentaire (facultatif)
+    motif = Column(String, nullable=True)  # La catégorie stricte (ex: Vol, Dégradation)
+    commentaire = Column(String, nullable=True)  # NOUVEAU : Le texte libre
 
     # Liaisons avec les autres tables pour récupérer le nom du produit et de l'utilisateur
     produit = relationship("Produit", back_populates="mouvements")

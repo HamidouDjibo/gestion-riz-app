@@ -7,10 +7,60 @@
         <a href="/produits/" class="btn btn-secondary">Retour aux produits</a>
     </div>
 
+    <!-- NOUVEAU : Bloc supérieur avec Stock Actuel et Formulaire d'Ajustement -->
+    <div class="row mb-4">
+        <!-- Carte Stock Actuel -->
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100 border-success">
+                <div class="card-body text-center d-flex flex-column justify-content-center">
+                    <h5 class="card-title text-muted">Stock Actuel</h5>
+                    <p class="display-4 text-success fw-bold mb-0">{{ produit.qte_stock }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Carte Ajustement Rapide -->
+        <div class="col-md-8">
+            <div class="card shadow-sm h-100 border-warning">
+                <div class="card-body">
+                    <h5 class="card-title text-warning">⚡ Ajustement Rapide</h5>
+                    <form action="/produits/{{ produit.id }}/ajustement" method="POST" class="mt-3">
+                        <div class="row g-2 align-items-center">
+                            <!-- Quantité -->
+                            <div class="col-md-2">
+                                <input type="number" name="quantite" class="form-control" placeholder="Qte" required>
+                            </div>
+                            <!-- Motif (Liste déroulante) -->
+                            <div class="col-md-3">
+                                <select name="motif" class="form-select" required>
+                                    <option value="" disabled selected>Choisir un motif...</option>
+                                    <option value="Nouvel arrivage">Nouvel arrivage (+)</option>
+                                    <option value="Erreur d'inventaire">Erreur d'inventaire (+/-)</option>
+                                    <option value="Dégradation / Avarie">Dégradation / Avarie (-)</option>
+                                    <option value="Vol / Perte">Vol / Perte (-)</option>
+                                    <option value="Don / Échantillon">Don / Échantillon (-)</option>
+                                    <option value="Autre">Autre...</option>
+                                </select>
+                            </div>
+                            <!-- Commentaire libre -->
+                            <div class="col-md-5">
+                                <input type="text" name="commentaire" class="form-control" placeholder="Détails (facultatif)...">
+                            </div>
+                            <!-- Bouton -->
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-warning w-100 fw-bold">Valider</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Le Tableau (Inchangé) -->
     <div class="card shadow-sm">
         <div class="card-body">
-            <h5 class="card-title mb-3">Stock Actuel : <span class="badge bg-success fs-5">{{ produit.qte_stock }}</span></h5>
-            
+            <h5 class="card-title mb-3">Historique des mouvements</h5>
             <div class="table-responsive">
                 <table class="table table-hover table-bordered align-middle">
                     <thead class="table-dark">
@@ -22,29 +72,22 @@
                             <th>Mouvement</th>
                             <th>Après</th>
                             <th>Motif</th>
+                            <th>Commentaire</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for mouv in mouvements %}
                         <tr>
-                            <!-- Affichage de la date formattée -->
                             <td>{{ mouv.date_mouvement.strftime('%d/%m/%Y à %H:%M') }}</td>
-                            
-                            <!-- On affiche l'ID de l'utilisateur pour l'instant (on pourra ajouter son nom plus tard) -->
                             <td>Utilisateur #{{ mouv.utilisateur_id }}</td>
-                            
                             <td><span class="badge bg-secondary">{{ mouv.type_mouvement }}</span></td>
-                            
                             <td class="text-muted">{{ mouv.quantite_avant }}</td>
-                            
-                            <!-- Couleur dynamique : Vert si positif, Rouge si négatif -->
                             <td class="fw-bold {% if mouv.quantite > 0 %}text-success{% elif mouv.quantite < 0 %}text-danger{% endif %}">
                                 {% if mouv.quantite > 0 %}+{% endif %}{{ mouv.quantite }}
                             </td>
-                            
                             <td class="fw-bold">{{ mouv.quantite_apres }}</td>
-                            
-                            <td>{{ mouv.motif or '-' }}</td>
+                            <td><span class="badge bg-info text-dark">{{ mouv.motif or '-' }}</span></td>
+                            <td class="text-muted">{{ mouv.commentaire or '-' }}</td>
                         </tr>
                         {% else %}
                         <tr>
