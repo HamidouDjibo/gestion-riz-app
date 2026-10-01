@@ -8,6 +8,16 @@
                 <label class="form-label">Libellé (*)</label>
                 <input type="text" class="form-control" name="libelle" value="{{ produit.libelle }}" required>
             </div>
+
+            <!-- LE MENU DÉROULANT CORRIGÉ -->
+            <div class="mb-3">
+                <label class="form-label">État du produit</label>
+                <select name="etat" class="form-select" required>
+                    <option value="FINI" {{ 'selected' if produit.etat == 'FINI' else '' }}>📦 Produit Fini (Prêt à la vente)</option>
+                    <option value="BRUT" {{ 'selected' if produit.etat == 'BRUT' else '' }}>🌾 Matière Première (Riz Brut)</option>
+                </select>
+            </div>
+
             <div class="mb-3">
                 <label class="form-label">Prix HT (FCFA) (*)</label>
                 <input type="number" class="form-control" name="prix_ht" value="{{ produit.prix_ht }}" required>
@@ -21,7 +31,8 @@
                 <textarea class="form-control" name="description" rows="2">{{ produit.description or '' }}</textarea>
             </div>
             <button type="submit" class="btn btn-warning w-100 mb-2">Mettre à jour</button>
-            <button type="button" class="btn btn-outline-secondary w-100" hx-get="/produits/" hx-target="body">Annuler</button>
+            <button type="button" class="btn btn-outline-secondary w-100" hx-get="/produits/" hx-target="body">Annuler
+            </button>
         </form>
     </div>
 </div>

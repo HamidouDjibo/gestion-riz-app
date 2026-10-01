@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request, Depends, Form
 from fastapi.templating import Jinja2Templates
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from pathlib import Path
@@ -46,27 +47,42 @@ def creer_produit(
         description: str = Form(None),
         prix_ht: int = Form(...),
         qte_stock: int = Form(0),
+        etat: str = Form(...),
         db: Session = Depends(get_db)
 ):
-    # Génération de la référence (ex: PRD-0001)
+    # 1. Génération de la référence (Ton code)
     dernier_produit = db.query(models.Produit).order_by(models.Produit.id.desc()).first()
     prochain_id = (dernier_produit.id + 1) if dernier_produit else 1
     reference_generee = f"PRD-{prochain_id:04d}"
 
+    # 2. Création du produit avec l'état
     nouveau_produit = models.Produit(
         reference=reference_generee,
         libelle=libelle,
         description=description,
         prix_ht=prix_ht,
-        qte_stock=qte_stock
+        qte_stock=0, # ASTUCE : On le crée à 0, le moteur de traçabilité va ajouter le stock juste après !
+        etat=etat
     )
     db.add(nouveau_produit)
     db.commit()
+    db.refresh(nouveau_produit)
 
-    produits = db.query(models.Produit).filter(models.Produit.is_deleted == False).order_by(
-        models.Produit.id.desc()).all()
-    return templates.TemplateResponse(request=request, name="produits.html", context={"produits": produits})
+    # 3. Traçabilité du stock initial
+    if qte_stock > 0:
+        utilisateur_id = request.session.get("user_id")
+        enregistrer_mouvement(
+            db=db,
+            produit=nouveau_produit,
+            utilisateur_id=utilisateur_id,
+            type_mouvement="STOCK_INITIAL",
+            quantite=qte_stock,
+            motif="Nouvel arrivage",
+            commentaire="Stock initial à la création du produit"
+        )
 
+    # 4. Redirection propre vers la liste des produits
+    return RedirectResponse(url="/produits/", status_code=303)
 
 # ==========================================
 # 3. SUPPRIMER (SOFT DELETE)
@@ -102,6 +118,7 @@ def modifier_produit(
         libelle: str = Form(...),
         description: str = Form(None),
         prix_ht: int = Form(...),
+        etat: str = Form(...),
         qte_stock: int = Form(...),
         db: Session = Depends(get_db)
 ):
@@ -111,6 +128,7 @@ def modifier_produit(
         produit.libelle = libelle
         produit.description = description
         produit.prix_ht = prix_ht
+        produit.etat = etat
 
         # 2. Gestion intelligente du stock via la traçabilité
         difference_stock = qte_stock - produit.qte_stock

@@ -9,14 +9,23 @@
             </div>
             <div class="card-body bg-light">
                 <form hx-post="/produits/" hx-target="body">
-                    <!-- La référence n'est pas ici, elle est générée par Python -->
                     <div class="mb-3">
                         <label class="form-label">Libellé (*)</label>
                         <input type="text" class="form-control" name="libelle" placeholder="Ex: Riz Gbagbo 50kg" required>
                     </div>
+
+                    <!-- MENU DÉROULANT PROPRE POUR LA CRÉATION -->
+                    <div class="mb-3">
+                        <label class="form-label">État du produit</label>
+                        <select name="etat" class="form-select" required>
+                            <!-- Par défaut, on présélectionne le produit fini -->
+                            <option value="FINI">📦 Produit Fini (Prêt à la vente)</option>
+                            <option value="BRUT">🌾 Matière Première (Riz Brut)</option>
+                        </select>
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label">Prix HT (FCFA) (*)</label>
-                        <!-- type="number" garantit qu'on ne saisit que des chiffres -->
                         <input type="number" class="form-control" name="prix_ht" required>
                     </div>
                     <div class="mb-3">
@@ -37,62 +46,66 @@
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h4 class="mb-0">Catalogue Produits</h4>
             <div class="w-50">
-                <input type="text" class="form-control" name="q" 
+                <input type="text" class="form-control" name="q"
                        placeholder="🔍 Rechercher (référence, libellé)..."
-                       hx-get="/produits/" 
-                       hx-target="body" 
-                       hx-trigger="keyup changed delay:300ms">
+                       hx-get="/produits/" hx-target="body" hx-trigger="keyup changed delay:300ms">
             </div>
         </div>
 
         <div class="table-responsive bg-white border rounded shadow-sm">
             <table class="table table-hover table-striped mb-0">
                 <thead class="table-light">
-                    <tr>
-                        <th>Réf.</th>
-                        <th>Libellé</th>
-                        <th>Prix HT</th>
-                        <th>Stock</th>
-                        <th>Actions</th>
-                    </tr>
+                <tr>
+                    <th>Réf.</th>
+                    <th>Libellé</th>
+                    <th>Prix HT</th>
+                    <th>Stock</th>
+                    <th>État</th> <!-- Inversion corrigée pour l'affichage visuel -->
+                    <th>Actions</th>
+                </tr>
                 </thead>
                 <tbody>
-                    {% for produit in produits %}
-                    <tr>
-                        <td><span class="badge bg-secondary">{{ produit.reference }}</span></td>
-                        <td><b>{{ produit.libelle }}</b></td>
-                        <!-- Formatage du prix pour ajouter des espaces (ex: 18 500) -->
-                        <td>{{ "{:,.0f}".format(produit.prix_ht).replace(',', ' ') }} FCFA</td>
-                        <td>
-                            <!-- Petit indicateur visuel si le stock est bas -->
-                            {% if produit.qte_stock <= 10 %}
-                                <span class="text-danger fw-bold">{{ produit.qte_stock }}</span>
-                            {% else %}
-                                {{ produit.qte_stock }}
-                            {% endif %}
-                        </td>
-                        <td>
-                            <button class="btn btn-sm btn-outline-warning me-1"
-                                    hx-get="/produits/{{ produit.id }}/edit"
-                                    hx-target="#form-col">
-                                Modifier
-                            </button>
-                            <button class="btn btn-sm btn-outline-danger"
-                                    hx-delete="/produits/{{ produit.id }}"
-                                    hx-confirm="Supprimer {{ produit.libelle }} ?"
-                                    hx-target="body">
-                                Supprimer
-                            </button>
-                            <a href="/produits/{{ produit.id }}/historique" class="btn btn-sm btn-info text-white" title="Voir l'historique">
-    👁️ Historique
-</a>
-                        </td>
-                    </tr>
-                    {% else %}
-                    <tr>
-                        <td colspan="5" class="text-center text-muted py-4">Aucun produit dans le catalogue.</td>
-                    </tr>
-                    {% endfor %}
+                {% for produit in produits %}
+                <tr>
+                    <td><span class="badge bg-secondary">{{ produit.reference }}</span></td>
+                    <td><b>{{ produit.libelle }}</b></td>
+                    <td>{{ "{:,.0f}".format(produit.prix_ht).replace(',', ' ') }} FCFA</td>
+                    <td>
+                        {% if produit.qte_stock <= 10 %}
+                        <span class="text-danger fw-bold">{{ produit.qte_stock }}</span>
+                        {% else %}
+                        {{ produit.qte_stock }}
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if produit.etat == 'BRUT' %}
+                        <span class="badge bg-warning text-dark">🌾 BRUT</span>
+                        {% else %}
+                        <span class="badge bg-success">📦 FINI</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-warning me-1"
+                                hx-get="/produits/{{ produit.id }}/edit"
+                                hx-target="#form-col">
+                            Modifier
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger"
+                                hx-delete="/produits/{{ produit.id }}"
+                                hx-confirm="Supprimer {{ produit.libelle }} ?"
+                                hx-target="body">
+                            Supprimer
+                        </button>
+                        <a href="/produits/{{ produit.id }}/historique" class="btn btn-sm btn-info text-white" title="Voir l'historique">
+                            👁️ Historique
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">Aucun produit dans le catalogue.</td>
+                </tr>
+                {% endfor %}
                 </tbody>
             </table>
         </div>

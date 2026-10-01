@@ -40,6 +40,8 @@ class Produit(Base):
     # En Francs CFA, les décimales n'existent pas dans l'usage courant.
     # [DÉDUIT] Un Integer est parfait pour éviter les bugs de précision des Floats.
     prix_ht = Column(Integer, nullable=False)
+    # NOUVEAU : L'état du produit (Riz brut à transformer, ou Riz fini à vendre)
+    etat = Column(String, default="FINI", index=True)
 
     qte_stock = Column(Integer, default=0, nullable=False)
     is_deleted = Column(Boolean, default=False)
