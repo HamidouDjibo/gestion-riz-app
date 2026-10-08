@@ -10,16 +10,19 @@
         size: A4;
         margin: 0.5cm;
     }
+
     @media print {
         body {
             background-color: white !important;
             -webkit-print-color-adjust: exact;
             color-adjust: exact;
         }
+
         .card {
             border: none !important;
             box-shadow: none !important;
         }
+
         .d-print-none {
             display: none !important;
         }
@@ -33,26 +36,39 @@
         <div>
             <!-- Bouton Impression classique -->
             <button onclick="window.print()" class="btn btn-primary me-2">🖨️ Imprimer</button>
-            <!-- Nouveau Bouton PDF -->
+            <!-- Bouton PDF -->
             <button onclick="telechargerPDF()" class="btn btn-danger">📄 Télécharger en PDF</button>
         </div>
     </div>
 
     <!-- ZONE DE LA FACTURE (C'est cette zone exacte qui sera transformée en PDF) -->
-    <div class="card shadow-sm" id="zone-facture">
+    <div class="card shadow-sm border-dark" id="zone-facture">
         <div class="card-body p-5">
 
             <!-- EN-TÊTE -->
-            <div class="row mb-5">
-                <!-- col-6 au lieu de col-sm-6 force la division 50/50 même sur papier -->
+            <div class="row mb-4 border-bottom pb-3">
                 <div class="col-6">
                     <img src="/static/images/logo_ets_rr.jpeg" alt="Logo ETS R.R." height="80" class="mb-3">
                     <div class="text-muted">Abidjan, Côte d'Ivoire</div>
                     <div class="text-muted">Contact: +225 _________________</div>
+                    <p class="mb-0 mt-2"><strong>Date :</strong> {{ commande.date_creation.strftime('%d/%m/%Y à %H:%M')
+                        }}</p>
                 </div>
                 <div class="col-6 text-end">
                     <h2 class="text-muted mb-1">FACTURE / REÇU</h2>
                     <h4 class="text-primary fw-bold">{{ commande.reference }}</h4>
+
+                    <!-- Badge de statut dynamique -->
+                    <div class="mt-3">
+                        {% set total_ttc_calc = total_ht * (1 + (commande.taux_tva / 100)) %}
+                        {% if commande.montant_paye >= total_ttc_calc %}
+                        <span class="badge bg-success fs-5">✅ Payé / Soldé</span>
+                        {% elif commande.montant_paye > 0 %}
+                        <span class="badge bg-warning text-dark fs-5">⏳ Acompte versé</span>
+                        {% else %}
+                        <span class="badge bg-danger fs-5">❌ Non Payé</span>
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
@@ -60,56 +76,84 @@
             <div class="row mb-5">
                 <div class="col-12">
                     <div class="text-muted mb-1">Facturé à :</div>
-                    <h5 class="fw-bold">{{ commande.client.nom }} {{ commande.client.prenom }}</h5>
-                    <div>📞 {{ commande.client.telephone }}</div>
-                    {% if commande.client.adresse %}
-                    <div>📍 {{ commande.client.adresse }}</div>
-                    {% endif %}
+                    <h5 class="fw-bold">{{ client.nom }} {{ client.prenom }}</h5>
+                    <h6>
+                        <div>Télephone: {{ client.telephone }}</div>
+                        {% if client.adresse %}
+                        <div>Addresse: {{ client.adresse }}</div>
+                        {% endif %}
+                    </h6>
                 </div>
+
+
             </div>
 
             <!-- TABLEAU DES PRODUITS -->
-            <table class="table table-bordered mb-5">
+            <table class="table table-bordered mb-4">
                 <thead class="table-light">
-                    <tr>
-                        <th>Description du produit</th>
-                        <th class="text-end" style="width: 20%;">Prix Unitaire (HT)</th>
-                        <th class="text-center" style="width: 15%;">Quantité</th>
-                        <th class="text-end" style="width: 25%;">Montant (HT)</th>
-                    </tr>
+                <tr>
+                    <th>Désignation du produit</th>
+                    <th class="text-center" style="width: 15%;">Quantité</th>
+                    <th class="text-end" style="width: 25%;">Prix Unitaire (HT)</th>
+                    <th class="text-end" style="width: 25%;">Total Ligne</th>
+                </tr>
                 </thead>
                 <tbody>
-                    {% set total_ht = namespace(value=0) %}
-                    {% for ligne in lignes %}
-                    <tr>
-                        <td>{{ ligne.produit.libelle }}</td>
-                        <td class="text-end">{{ "{:,.0f}".format(ligne.prix_unitaire_ht_historise).replace(',', ' ') }}</td>
-                        <td class="text-center fw-bold">{{ ligne.quantite }}</td>
-                        <td class="text-end">{{ "{:,.0f}".format(ligne.quantite * ligne.prix_unitaire_ht_historise).replace(',', ' ') }}</td>
-                    </tr>
-                    {% set total_ht.value = total_ht.value + (ligne.quantite * ligne.prix_unitaire_ht_historise) %}
-                    {% endfor %}
+                {% for ligne in lignes %}
+                <tr>
+                    <td><b>{{ ligne.libelle_produit_historise }}</b></td>
+                    <td class="text-center fw-bold">{{ ligne.quantite }}</td>
+                    <td class="text-end">{{ "{:,.0f}".format(ligne.prix_unitaire_ht_historise).replace(',', ' ') }}
+                        FCFA
+                    </td>
+                    <td class="text-end">{{ "{:,.0f}".format(ligne.quantite *
+                        ligne.prix_unitaire_ht_historise).replace(',', ' ') }} FCFA
+                    </td>
+                </tr>
+                {% endfor %}
                 </tbody>
             </table>
 
-            <!-- TOTAUX -->
-            <div class="row mb-5">
+            <!-- BLOC FINANCIER -->
+            <div class="row justify-content-end mb-5">
                 <div class="col-7">
-                    <p class="text-muted fst-italic mt-5">Merci pour votre confiance.</p>
+                    <p class="text-muted fst-italic mt-5">Les marchandises vendues ne sont ni reprises ni échangées.<br>Merci
+                        de votre confiance !</p>
                 </div>
                 <div class="col-5">
                     <table class="table table-sm table-borderless text-end">
                         <tr>
                             <td class="fw-bold">Total HT :</td>
-                            <td>{{ "{:,.0f}".format(total_ht.value).replace(',', ' ') }} FCFA</td>
+                            <td>{{ "{:,.0f}".format(total_ht).replace(',', ' ') }} FCFA</td>
                         </tr>
+                        {% if commande.taux_tva > 0 %}
                         <tr>
                             <td class="fw-bold">TVA ({{ commande.taux_tva }}%) :</td>
-                            <td>{{ "{:,.0f}".format(total_ht.value * commande.taux_tva / 100).replace(',', ' ') }} FCFA</td>
+                            <td>{{ "{:,.0f}".format(montant_tva).replace(',', ' ') }} FCFA</td>
                         </tr>
-                        <tr class="fs-5">
-                            <td class="fw-bold">Total TTC :</td>
-                            <td class="fw-bold text-dark">{{ "{:,.0f}".format(total_ht.value * (1 + commande.taux_tva / 100)).replace(',', ' ') }} FCFA</td>
+                        {% endif %}
+                        <tr class="fs-6 border-top border-dark text-primary">
+                            <td class="fw-bold">TOTAL TTC :</td>
+                            <td class="fw-bold">{{ "{:,.0f}".format(total_ttc).replace(',', ' ') }} FCFA</td>
+                        </tr>
+
+                        <!-- LIGNES DES PAIEMENTS PARTIELS -->
+                        {% set reste = total_ttc - commande.montant_paye %}
+
+                        <tr class="text-success mt-2">
+                            <td class="fw-bold">Montant Encaissé :</td>
+                            <td class="fw-bold">{{ "{:,.0f}".format(commande.montant_paye).replace(',', ' ') }} FCFA
+                            </td>
+                        </tr>
+                        <tr class="border-top border-secondary text-danger fs-6">
+                            <td class="fw-bold">Reste à Payer :</td>
+                            <td class="fw-bold">
+                                {% if reste > 0 %}
+                                {{ "{:,.0f}".format(reste).replace(',', ' ') }} FCFA
+                                {% else %}
+                                0 FCFA
+                                {% endif %}
+                            </td>
                         </tr>
                     </table>
                 </div>
@@ -139,11 +183,11 @@
 
         // Configuration du PDF (Format A4, pas de bordure navigateur, qualité max)
         const opt = {
-            margin:       0.2, // marge en pouces
-            filename:     'Facture_' + ref + '.pdf',
-            image:        { type: 'jpeg', quality: 1 },
-            html2canvas:  { scale: 2, useCORS: true },
-            jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
+            margin: 0.2, // marge en pouces
+            filename: 'Facture_' + ref + '.pdf',
+            image: {type: 'jpeg', quality: 1},
+            html2canvas: {scale: 2, useCORS: true},
+            jsPDF: {unit: 'in', format: 'a4', orientation: 'portrait'}
         };
 
         // Déclenche le téléchargement
