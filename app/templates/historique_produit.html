@@ -35,6 +35,10 @@
                                 <select name="motif" class="form-select" required>
                                     <option value="" disabled selected>Choisir un motif...</option>
                                     <option value="Nouvel arrivage">Nouvel arrivage (+)</option>
+
+
+                                    <option value="Envoi en production">Envoi en production (-)</option>
+
                                     <option value="Erreur d'inventaire">Erreur d'inventaire (+/-)</option>
                                     <option value="Dégradation / Avarie">Dégradation / Avarie (-)</option>
                                     <option value="Vol / Perte">Vol / Perte (-)</option>
@@ -44,7 +48,8 @@
                             </div>
                             <!-- Commentaire libre -->
                             <div class="col-md-5">
-                                <input type="text" name="commentaire" class="form-control" placeholder="Détails (facultatif)...">
+                                <input type="text" name="commentaire" class="form-control"
+                                       placeholder="Détails (facultatif)...">
                             </div>
                             <!-- Bouton -->
                             <div class="col-md-2">
@@ -64,36 +69,36 @@
             <div class="table-responsive">
                 <table class="table table-hover table-bordered align-middle">
                     <thead class="table-dark">
-                        <tr>
-                            <th>Date & Heure</th>
-                            <th>Utilisateur</th>
-                            <th>Type d'action</th>
-                            <th>Avant</th>
-                            <th>Mouvement</th>
-                            <th>Après</th>
-                            <th>Motif</th>
-                            <th>Commentaire</th>
-                        </tr>
+                    <tr>
+                        <th>Date & Heure</th>
+                        <th>Utilisateur</th>
+                        <th>Type d'action</th>
+                        <th>Avant</th>
+                        <th>Mouvement</th>
+                        <th>Après</th>
+                        <th>Motif</th>
+                        <th>Commentaire</th>
+                    </tr>
                     </thead>
                     <tbody>
-                        {% for mouv in mouvements %}
-                        <tr>
-                            <td>{{ mouv.date_mouvement.strftime('%d/%m/%Y à %H:%M') }}</td>
-                            <td>Utilisateur #{{ mouv.utilisateur_id }}</td>
-                            <td><span class="badge bg-secondary">{{ mouv.type_mouvement }}</span></td>
-                            <td class="text-muted">{{ mouv.quantite_avant }}</td>
-                            <td class="fw-bold {% if mouv.quantite > 0 %}text-success{% elif mouv.quantite < 0 %}text-danger{% endif %}">
-                                {% if mouv.quantite > 0 %}+{% endif %}{{ mouv.quantite }}
-                            </td>
-                            <td class="fw-bold">{{ mouv.quantite_apres }}</td>
-                            <td><span class="badge bg-info text-dark">{{ mouv.motif or '-' }}</span></td>
-                            <td class="text-muted">{{ mouv.commentaire or '-' }}</td>
-                        </tr>
-                        {% else %}
-                        <tr>
-                            <td colspan="7" class="text-center text-muted">Aucun historique disponible pour ce produit.</td>
-                        </tr>
-                        {% endfor %}
+                    {% for mouv in mouvements %}
+                    <tr>
+                        <td>{{ mouv.date_mouvement.strftime('%d/%m/%Y à %H:%M') }}</td>
+                        <td>Utilisateur #{{ mouv.utilisateur_id }}</td>
+                        <td><span class="badge bg-secondary">{{ mouv.type_mouvement }}</span></td>
+                        <td class="text-muted">{{ mouv.quantite_avant }}</td>
+                        <td class="fw-bold {% if mouv.quantite > 0 %}text-success{% elif mouv.quantite < 0 %}text-danger{% endif %}">
+                            {% if mouv.quantite > 0 %}+{% endif %}{{ mouv.quantite }}
+                        </td>
+                        <td class="fw-bold">{{ mouv.quantite_apres }}</td>
+                        <td><span class="badge bg-info text-dark">{{ mouv.motif or '-' }}</span></td>
+                        <td class="text-muted">{{ mouv.commentaire or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center text-muted">Aucun historique disponible pour ce produit.</td>
+                    </tr>
+                    {% endfor %}
                     </tbody>
                 </table>
             </div>

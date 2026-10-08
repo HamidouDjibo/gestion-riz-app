@@ -22,8 +22,8 @@ def interface_caisse(request: Request, db: Session = Depends(get_db)):
     # On charge uniquement les produits actifs avec un stock positif (on ne peut pas vendre ce qu'on n'a pas)
     produits = db.query(models.Produit).filter(
         models.Produit.is_deleted == False,
-        models.Produit.qte_stock > 0
-    ).order_by(models.Produit.libelle).all()
+        models.Produit.etat == "FINI"  # Le verrou qui bloque le riz brut
+    ).order_by(models.Produit.id.desc()).all()
 
     return templates.TemplateResponse(
         request=request,

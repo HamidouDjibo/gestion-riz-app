@@ -7,7 +7,7 @@ from fastapi.responses import RedirectResponse
 from pathlib import Path
 from app.database import engine
 from app import models
-from app.routers import clients, produits, commandes
+from app.routers import clients, produits, commandes, production
 from sqlalchemy.orm import Session
 from datetime import datetime
 from .database import get_db
@@ -133,6 +133,7 @@ def deconnexion(request: Request):
 app.include_router(clients.router)
 app.include_router(produits.router)
 app.include_router(commandes.router)
+app.include_router(production.router)
 
 
 # =========================================================

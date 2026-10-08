@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <!-- Formulaire de Déclaration -->
+    <div class="col-md-4">
+        <div class="card shadow-sm border-primary">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">⚙️ Déclarer un Usinage</h5>
+            </div>
+            <div class="card-body bg-light">
+                <form action="/production/" method="POST">
+                    
+                    <h6 class="text-warning fw-bold border-bottom pb-2">🌾 ENTRÉE (Matière Première)</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Riz Brut utilisé</label>
+                        <select name="produit_brut_id" class="form-select" required>
+                            <option value="" disabled selected>Choisir le riz brut...</option>
+                            {% for brut in produits_bruts %}
+                                <option value="{{ brut.id }}">{{ brut.libelle }} (Stock: {{ brut.qte_stock }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Quantité de sacs Bruts (Sortie)</label>
+                        <input type="number" class="form-control" name="quantite_brute" required>
+                    </div>
+
+                    <h6 class="text-success fw-bold border-bottom pb-2">📦 SORTIE (Produit Fini)</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Riz Fini obtenu</label>
+                        <select name="produit_fini_id" class="form-select" required>
+                            <option value="" disabled selected>Choisir le produit final...</option>
+                            {% for fini in produits_finis %}
+                                <option value="{{ fini.id }}">{{ fini.libelle }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label">Quantité de sacs Finis (Entrée)</label>
+                        <input type="number" class="form-control" name="quantite_finie" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Notes de production (Facultatif)</label>
+                        <textarea class="form-control" name="notes" rows="2" placeholder="Ex: Machine 2, beaucoup de brisures..."></textarea>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">Valider la production</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Historique des Productions -->
+    <div class="col-md-8">
+        <h4 class="mb-3">Registre des Transformations</h4>
+        <div class="table-responsive bg-white border rounded shadow-sm">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Réf & Date</th>
+                        <th>🌾 Matière Utilisée</th>
+                        <th>📦 Produit Obtenu</th>
+                        <th>Rendement</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for transfo in transformations %}
+                    <tr>
+                        <td>
+                            <span class="badge bg-secondary">{{ transfo.reference }}</span><br>
+                            <small class="text-muted">{{ transfo.date_transformation.strftime('%d/%m/%Y') }}</small>
+                        </td>
+                        <td>
+                            <b>{{ dico_produits[transfo.produit_brut_id] }}</b><br>
+                            <span class="text-danger">➖ {{ transfo.quantite_brute }} sacs</span>
+                        </td>
+                        <td>
+                            <b>{{ dico_produits[transfo.produit_fini_id] }}</b><br>
+                            <span class="text-success">➕ {{ transfo.quantite_finie }} sacs</span>
+                        </td>
+                        <td>
+                            <!-- Couleur dynamique pour le rendement -->
+                            {% if transfo.taux_rendement > 60 %}
+                                <span class="badge bg-success fs-6">{{ transfo.taux_rendement }} %</span>
+                            {% elif transfo.taux_rendement > 40 %}
+                                <span class="badge bg-warning text-dark fs-6">{{ transfo.taux_rendement }} %</span>
+                            {% else %}
+                                <span class="badge bg-danger fs-6">{{ transfo.taux_rendement }} %</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-4">Aucune transformation enregistrée pour le moment.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

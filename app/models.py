@@ -141,3 +141,27 @@ class MouvementStock(Base):
     # Liaisons avec les autres tables pour récupérer le nom du produit et de l'utilisateur
     produit = relationship("Produit", back_populates="mouvements")
     utilisateur = relationship("Utilisateur")
+
+
+class Transformation(Base):
+    __tablename__ = "transformations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    reference = Column(String, unique=True, index=True)  # Ex: USINE-2610-001
+    date_transformation = Column(DateTime, default=datetime.now)
+
+    # L'opérateur qui a enregistré la production
+    utilisateur_id = Column(Integer, ForeignKey("utilisateurs.id"))
+
+    # 1. CE QUI ENTRE DANS LA MACHINE (La matière première)
+    produit_brut_id = Column(Integer, ForeignKey("produits.id"))
+    quantite_brute = Column(Integer)
+
+    # 2. CE QUI SORT DE LA MACHINE (Le produit prêt à vendre)
+    produit_fini_id = Column(Integer, ForeignKey("produits.id"))
+    quantite_finie = Column(Integer)
+
+    # 3. ANALYSE DE PERFORMANCE
+    taux_rendement = Column(Float)  # Calculé automatiquement (ex: 65.5 %)
+
+    notes = Column(String, nullable=True)  # Ex: "Machine 2 en surchauffe, beaucoup de brisures"
