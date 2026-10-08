@@ -36,11 +36,13 @@ class LignePanier(BaseModel):
     """Représente un produit dans le panier envoyé par le navigateur"""
     produit_id: int
     qte: int
+    prix_unitaire: int
 
 class CommandeCreate(BaseModel):
     """Représente la commande globale envoyée par le navigateur"""
     client_id: int
     taux_tva: float
+    montant_paye: int = 0
     lignes: List[LignePanier]
 
 class MouvementStockBase(BaseModel):

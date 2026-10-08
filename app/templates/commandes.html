@@ -12,7 +12,8 @@
                 <select class="form-select" id="client_select" required>
                     <option value="" selected disabled>-- Choisir un client --</option>
                     {% for client in clients %}
-                        <option value="{{ client.id }}">{{ client.nom }} {{ client.prenom }} ({{ client.telephone }})</option>
+                    <option value="{{ client.id }}">{{ client.nom }} {{ client.prenom }} ({{ client.telephone }})
+                    </option>
                     {% endfor %}
                 </select>
             </div>
@@ -28,22 +29,31 @@
                     <select class="form-select" id="produit_select">
                         <option value="" selected disabled>-- Choisir un produit --</option>
                         {% for produit in produits %}
-                            <option value="{{ produit.id }}"
-                                    data-prix="{{ produit.prix_ht }}"
-                                    data-libelle="{{ produit.libelle }}"
-                                    data-stock="{{ produit.qte_stock }}">
-                                {{ produit.libelle }} - {{ "{:,.0f}".format(produit.prix_ht).replace(',', ' ') }} FCFA (Stock: {{ produit.qte_stock }})
-                            </option>
+                        <option value="{{ produit.id }}"
+                                data-prix="{{ produit.prix_ht }}"
+                                data-libelle="{{ produit.libelle }}"
+                                data-stock="{{ produit.qte_stock }}">
+                            {{ produit.libelle }} - {{ "{:,.0f}".format(produit.prix_ht).replace(',', ' ') }} FCFA
+                            (Stock: {{ produit.qte_stock }})
+                        </option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="row">
-                    <div class="col-6">
-                        <label class="form-label">Quantité</label>
-                        <input type="number" class="form-control" id="quantite_input" min="1" value="1">
-                    </div>
-                    <div class="col-6 d-flex align-items-end">
-                        <button type="button" class="btn btn-secondary w-100" id="btn_ajouter_panier">Ajouter au panier</button>
+                    <div class="row">
+                        <div class="col-4">
+                            <label class="form-label">Prix Unitaire</label>
+                            <!-- Le caissier pourra modifier ce prix -->
+                            <input type="number" class="form-control fw-bold text-primary" id="prix_unitaire_input">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label">Quantité</label>
+                            <input type="number" class="form-control" id="quantite_input" min="1" value="1">
+                        </div>
+                        <div class="col-4 d-flex align-items-end">
+                            <button type="button" class="btn btn-secondary w-100" id="btn_ajouter_panier">Ajouter
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -59,19 +69,19 @@
             <div class="card-body p-0">
                 <table class="table table-striped mb-0">
                     <thead class="table-light">
-                        <tr>
-                            <th>Produit</th>
-                            <th>Prix U.</th>
-                            <th>Qté</th>
-                            <th>Total HT</th>
-                            <th>Action</th>
-                        </tr>
+                    <tr>
+                        <th>Produit</th>
+                        <th>Prix U.</th>
+                        <th>Qté</th>
+                        <th>Total HT</th>
+                        <th>Action</th>
+                    </tr>
                     </thead>
                     <tbody id="panier_body">
-                        <!-- Rempli par JavaScript -->
-                        <tr>
-                            <td colspan="5" class="text-center text-muted py-4">Le panier est vide.</td>
-                        </tr>
+                    <!-- Rempli par JavaScript -->
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Le panier est vide.</td>
+                    </tr>
                     </tbody>
                 </table>
             </div>
@@ -83,13 +93,30 @@
                 <!-- NOUVEAU : La TVA est un champ de saisie libre (0 par défaut) -->
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="fw-bold">TVA (%) :</span>
-                    <input type="number" id="taux_tva_input" class="form-control text-end" style="width: 100px;" value="0" min="0" max="100">
+                    <input type="number" id="taux_tva_input" class="form-control text-end" style="width: 100px;"
+                           value="0" min="0" max="100">
                 </div>
                 <div class="d-flex justify-content-between mb-3 fs-4 text-primary">
                     <span class="fw-bold">Total TTC :</span>
                     <span class="fw-bold" id="total_ttc_display">0 FCFA</span>
                 </div>
-                <button class="btn btn-success w-100 btn-lg" id="btn_valider_commande" disabled>Valider la commande</button>
+
+                <!-- NOUVEAU : Gestion des paiements partiels -->
+                <div class="border-top pt-2 mt-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-success">Montant Encaissé :</span>
+                        <input type="number" id="montant_paye_input"
+                               class="form-control text-end border-success fw-bold" style="width: 150px;" value="0"
+                               min="0">
+                    </div>
+                    <div class="d-flex justify-content-between mb-3 fs-5 text-danger">
+                        <span class="fw-bold">Reste à payer :</span>
+                        <span class="fw-bold" id="reste_a_payer_display">0 FCFA</span>
+                    </div>
+                </div>
+
+                <button class="btn btn-success w-100 btn-lg" id="btn_valider_commande" disabled>Valider la commande
+                </button>
             </div>
         </div>
     </div>
@@ -100,24 +127,31 @@
      ========================================== -->
 <script>
     let panier = [];
-
-    // Récupération des éléments de la page
     const produitSelect = document.getElementById('produit_select');
+    const prixUnitaireInput = document.getElementById('prix_unitaire_input');
     const quantiteInput = document.getElementById('quantite_input');
     const btnAjouter = document.getElementById('btn_ajouter_panier');
     const panierBody = document.getElementById('panier_body');
     const totalHtDisplay = document.getElementById('total_ht_display');
     const tvaInput = document.getElementById('taux_tva_input');
     const totalTtcDisplay = document.getElementById('total_ttc_display');
+    const montantPayeInput = document.getElementById('montant_paye_input');
+    const resteAPayerDisplay = document.getElementById('reste_a_payer_display');
     const btnValider = document.getElementById('btn_valider_commande');
     const clientSelect = document.getElementById('client_select');
 
-    // Utilitaire pour formater les nombres (ex: 15000 -> 15 000 FCFA)
     function formatFCFA(montant) {
         return new Intl.NumberFormat('fr-FR').format(Math.round(montant)) + ' FCFA';
     }
 
-    // Fonction centrale : Met à jour l'affichage à chaque modification
+    // NOUVEAU : Quand on choisit un produit, on remplit automatiquement le champ Prix, mais le caissier peut l'effacer !
+    produitSelect.addEventListener('change', () => {
+        const option = produitSelect.options[produitSelect.selectedIndex];
+        if (option.value) {
+            prixUnitaireInput.value = option.getAttribute('data-prix');
+        }
+    });
+
     function rafraichirPanier() {
         panierBody.innerHTML = '';
         let totalHT = 0;
@@ -140,33 +174,40 @@
                     </tr>
                 `;
             });
-            // On débloque le bouton "Valider" si un client est choisi
             btnValider.disabled = clientSelect.value === "";
         }
 
-        // Calcul dynamique de la TVA (0 par défaut)
         const tauxTVA = parseFloat(tvaInput.value) || 0;
         const totalTTC = totalHT * (1 + (tauxTVA / 100));
+        let montantPaye = parseFloat(montantPayeInput.value) || 0;
+        if (montantPaye > totalTTC) {
+            montantPaye = totalTTC; // On rabaisse la valeur au maximum autorisé
+            montantPayeInput.value = totalTTC; // On met à jour l'affichage dans le champ
+        }
+
+        // Calcul du reste à payer
+        const reste = totalTTC - montantPaye;
 
         totalHtDisplay.innerText = formatFCFA(totalHT);
         totalTtcDisplay.innerText = formatFCFA(totalTTC);
+        resteAPayerDisplay.innerText = formatFCFA(reste > 0 ? reste : 0);
     }
 
-    // Évènement : Clic sur "Ajouter au panier"
     btnAjouter.addEventListener('click', () => {
         const option = produitSelect.options[produitSelect.selectedIndex];
         if (!option.value) return;
 
         const id = parseInt(option.value);
         const libelle = option.getAttribute('data-libelle');
-        const prix = parseInt(option.getAttribute('data-prix'));
+
+        // ON PREND LE PRIX DEPUIS LE CHAMP DE SAISIE (Modifiable)
+        const prix = parseInt(prixUnitaireInput.value);
         const maxStock = parseInt(option.getAttribute('data-stock'));
         const qte = parseInt(quantiteInput.value);
 
-        // Validation métier
+        if (!prix || prix < 0) return alert("Veuillez saisir un prix valide.");
         if (qte <= 0) return alert("La quantité doit être supérieure à 0.");
 
-        // Vérification si le produit est déjà dans le panier
         const indexExistant = panier.findIndex(p => p.id === id);
         const qteActuelleDansPanier = indexExistant !== -1 ? panier[indexExistant].qte : 0;
 
@@ -176,45 +217,44 @@
 
         if (indexExistant !== -1) {
             panier[indexExistant].qte += qte;
+            // Si le caissier ajoute 2 fois le même produit mais à des prix différents, on prend le nouveau prix pour tout le lot
+            panier[indexExistant].prix = prix;
             panier[indexExistant].total = panier[indexExistant].qte * prix;
         } else {
             panier.push({ id, libelle, prix, qte, total: prix * qte });
         }
 
-        quantiteInput.value = 1; // Remise à zéro
+        quantiteInput.value = 1;
         rafraichirPanier();
     });
 
-    // Fonction attachée au bouton rouge "X" dans le tableau
     window.supprimerLigne = function(index) {
         panier.splice(index, 1);
         rafraichirPanier();
     };
 
-    // Évènements en temps réel
     tvaInput.addEventListener('input', rafraichirPanier);
+    montantPayeInput.addEventListener('input', rafraichirPanier);
     clientSelect.addEventListener('change', rafraichirPanier);
 
-    // Évènement : Clic sur le bouton de Validation finale
     btnValider.addEventListener('click', async () => {
         if (panier.length === 0 || !clientSelect.value) return;
 
-        // On bloque le bouton pour éviter les doubles clics
         btnValider.disabled = true;
         btnValider.innerText = "Validation en cours...";
 
-        // On prépare le paquet de données (JSON) au format attendu par schemas.CommandeCreate
         const data = {
             client_id: parseInt(clientSelect.value),
             taux_tva: parseFloat(tvaInput.value) || 0,
+            montant_paye: parseInt(montantPayeInput.value) || 0, // Envoi du montant payé
             lignes: panier.map(item => ({
                 produit_id: item.id,
-                qte: item.qte
+                qte: item.qte,
+                prix_unitaire: item.prix // Envoi du prix négocié
             }))
         };
 
         try {
-            // On envoie discrètement les données à notre routeur Python
             const response = await fetch('/commandes/', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -224,7 +264,7 @@
 
             if (result.success) {
                 alert("✅ " + result.message);
-                window.location.reload(); // On vide la caisse pour le client suivant
+                window.location.reload();
             } else {
                 alert("❌ Erreur : " + result.message);
                 btnValider.disabled = false;

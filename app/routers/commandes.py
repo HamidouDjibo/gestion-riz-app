@@ -37,48 +37,39 @@ def interface_caisse(request: Request, db: Session = Depends(get_db)):
 # ==========================================
 @router.post("/")
 def creer_commande(commande_data: schemas.CommandeCreate, db: Session = Depends(get_db)):
-    # 1. Génération de la référence (Ex: CMD-2609-0001)
-    prefixe_date = datetime.now().strftime("%y%m")  # 2609 pour Septembre 2026
+    prefixe_date = datetime.now().strftime("%y%m")
     derniere_cmd = db.query(models.Commande).order_by(models.Commande.id.desc()).first()
     prochain_id = (derniere_cmd.id + 1) if derniere_cmd else 1
     reference_generee = f"CMD-{prefixe_date}-{prochain_id:04d}"
 
-    # 2. Création de l'entête de la commande
     nouvelle_commande = models.Commande(
         reference=reference_generee,
         client_id=commande_data.client_id,
         taux_tva=commande_data.taux_tva,
+        montant_paye=commande_data.montant_paye, # NOUVEAU : On enregistre l'acompte/paiement total
         statut=models.StatutCommande.VALIDEE
     )
     db.add(nouvelle_commande)
-    db.flush()  # Astuce : db.flush() génère l'ID de la commande sans valider définitivement la transaction
+    db.flush()
 
-    # 3. Traitement des lignes du panier
     for ligne in commande_data.lignes:
         produit = db.query(models.Produit).filter(models.Produit.id == ligne.produit_id).first()
 
-        # Double vérification de sécurité côté serveur : le stock est-il suffisant ?
         if not produit or produit.qte_stock < ligne.qte:
-            db.rollback()  # On annule TOUT
-            return {"success": False,
-                    "message": f"Stock insuffisant pour le produit : {produit.libelle if produit else 'Inconnu'}"}
+            db.rollback()
+            return {"success": False, "message": f"Stock insuffisant pour le produit : {produit.libelle if produit else 'Inconnu'}"}
 
-        # [LA RÈGLE D'OR] : On fige le prix et le libellé à l'instant T
         nouvelle_ligne = models.LigneCommande(
             commande_id=nouvelle_commande.id,
             produit_id=produit.id,
             quantite=ligne.qte,
-            prix_unitaire_ht_historise=produit.prix_ht,
+            prix_unitaire_ht_historise=ligne.prix_unitaire, # NOUVEAU : On utilise le prix négocié !
             libelle_produit_historise=produit.libelle
         )
         db.add(nouvelle_ligne)
-
-        # [RÈGLE LOGISTIQUE] : Décrémentation du stock
         produit.qte_stock -= ligne.qte
 
-    # 4. Si tout s'est bien passé, on valide la transaction globale
     db.commit()
-
     return {"success": True, "message": "Commande enregistrée avec succès !"}
 
 
