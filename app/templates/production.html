@@ -1,6 +1,13 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% if error %}
+<div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+    <strong>⚠️ Action bloquée :</strong> {{ error }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+</div>
+{% endif %}
+
 <div class="row">
     <!-- Formulaire de Déclaration -->
     <div class="col-md-4">
@@ -9,21 +16,24 @@
                 <h5 class="mb-0">⚙️ Déclarer un Usinage</h5>
             </div>
             <div class="card-body bg-light">
-                <form action="/production/" method="POST">
-                    
+                <form action="/production/" method="POST" id="form_production">
+
                     <h6 class="text-warning fw-bold border-bottom pb-2">🌾 ENTRÉE (Matière Première)</h6>
                     <div class="mb-3">
                         <label class="form-label">Riz Brut utilisé</label>
-                        <select name="produit_brut_id" class="form-select" required>
-                            <option value="" disabled selected>Choisir le riz brut...</option>
+                        <select name="produit_brut_id" id="select_brut" class="form-select" required>
+                            <option value="" disabled selected data-stock="0">Choisir le riz brut...</option>
                             {% for brut in produits_bruts %}
-                                <option value="{{ brut.id }}">{{ brut.libelle }} (Stock: {{ brut.qte_stock }})</option>
+                                <option value="{{ brut.id }}" data-stock="{{ brut.qte_stock }}">
+                                    {{ brut.libelle }} (Stock: {{ brut.qte_stock }})
+                                </option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-4">
                         <label class="form-label">Quantité de sacs Bruts (Sortie)</label>
-                        <input type="number" class="form-control" name="quantite_brute" required>
+                        <input type="number" class="form-control" name="quantite_brute" id="qte_brute" min="1" required>
+                        <small class="text-danger fw-bold d-none" id="err_stock_brut"></small>
                     </div>
 
                     <h6 class="text-success fw-bold border-bottom pb-2">📦 SORTIE (Produit Fini)</h6>
@@ -32,21 +42,25 @@
                         <select name="produit_fini_id" class="form-select" required>
                             <option value="" disabled selected>Choisir le produit final...</option>
                             {% for fini in produits_finis %}
-                                <option value="{{ fini.id }}">{{ fini.libelle }}</option>
+                                <option value="{{ fini.id }}">{{ fini.libelle }} (Stock: {{ fini.qte_stock }})</option>
                             {% endfor %}
                         </select>
                     </div>
                     <div class="mb-4">
                         <label class="form-label">Quantité de sacs Finis (Entrée)</label>
-                        <input type="number" class="form-control" name="quantite_finie" required>
+                        <input type="number" class="form-control" name="quantite_finie" id="qte_finie" min="1" required>
+                        <small class="text-danger fw-bold d-none" id="err_rendement">
+                            La quantité finie ne peut pas dépasser la quantité brute entrée.
+                        </small>
+                        <div class="mt-1 small fw-bold text-primary" id="preview_rendement"></div>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label">Notes de production (Facultatif)</label>
                         <textarea class="form-control" name="notes" rows="2" placeholder="Ex: Machine 2, beaucoup de brisures..."></textarea>
                     </div>
-                    
-                    <button type="submit" class="btn btn-primary w-100 fw-bold">Valider la production</button>
+
+                    <button type="submit" class="btn btn-primary w-100 fw-bold" id="btn_submit_prod">Valider la production</button>
                 </form>
             </div>
         </div>
@@ -63,6 +77,7 @@
                         <th>🌾 Matière Utilisée</th>
                         <th>📦 Produit Obtenu</th>
                         <th>Rendement</th>
+                        <th class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -90,10 +105,27 @@
                                 <span class="badge bg-danger fs-6">{{ transfo.taux_rendement }} %</span>
                             {% endif %}
                         </td>
+                        <td class="text-end text-nowrap">
+                            <!-- Bouton Modifier -->
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalEdit{{ transfo.id }}"
+                                    title="Modifier cette ligne">
+                                ✏️
+                            </button>
+
+                            <!-- Bouton Supprimer -->
+                            <form action="/production/supprimer/{{ transfo.id }}" method="POST" class="d-inline"
+                                  onsubmit="return confirm('Supprimer {{ transfo.reference }} ? Les stocks de riz brut et de riz fini seront automatiquement réajustés.');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer et réajuster les stocks">
+                                    🗑️
+                                </button>
+                            </form>
+                        </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="4" class="text-center text-muted py-4">Aucune transformation enregistrée pour le moment.</td>
+                        <td colspan="5" class="text-center text-muted py-4">Aucune transformation enregistrée pour le moment.</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -101,4 +133,155 @@
         </div>
     </div>
 </div>
+
+<!-- MODALES DE MODIFICATION (placées hors du tableau pour une compatibilité HTML/Bootstrap parfaite) -->
+{% for transfo in transformations %}
+<div class="modal fade" id="modalEdit{{ transfo.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/production/modifier/{{ transfo.id }}" method="POST" class="form-edit-prod">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">Modifier l'usinage {{ transfo.reference }}</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Riz Brut utilisé</label>
+                        <select name="produit_brut_id" class="form-select edit-select-brut" required>
+                            {% for brut in produits_bruts %}
+                                {% set stock_effectif = brut.qte_stock + transfo.quantite_brute if brut.id == transfo.produit_brut_id else brut.qte_stock %}
+                                <option value="{{ brut.id }}"
+                                        data-stock="{{ stock_effectif }}"
+                                        {% if brut.id == transfo.produit_brut_id %}selected{% endif %}>
+                                    {{ brut.libelle }} (Dispo max: {{ stock_effectif }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantité de sacs Bruts (Sortie)</label>
+                        <input type="number" class="form-control edit-qte-brute" name="quantite_brute"
+                               value="{{ transfo.quantite_brute }}" min="1" required>
+                        <small class="text-danger fw-bold d-none edit-err-brut"></small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Riz Fini obtenu</label>
+                        <select name="produit_fini_id" class="form-select" required>
+                            {% for fini in produits_finis %}
+                                <option value="{{ fini.id }}" {% if fini.id == transfo.produit_fini_id %}selected{% endif %}>
+                                    {{ fini.libelle }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantité de sacs Finis (Entrée)</label>
+                        <input type="number" class="form-control edit-qte-finie" name="quantite_finie"
+                               value="{{ transfo.quantite_finie }}" min="1" required>
+                        <small class="text-danger fw-bold d-none edit-err-fini">
+                            La quantité finie ne peut pas dépasser la quantité brute.
+                        </small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes de production</label>
+                        <textarea class="form-control" name="notes" rows="2">{{ transfo.notes or '' }}</textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary edit-btn-submit">Enregistrer les modifications</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+    // 1. Validation temps réel du formulaire principal de création
+    const selectBrut = document.getElementById('select_brut');
+    const qteBruteInput = document.getElementById('qte_brute');
+    const qteFinieInput = document.getElementById('qte_finie');
+    const errStockBrut = document.getElementById('err_stock_brut');
+    const errRendement = document.getElementById('err_rendement');
+    const previewRendement = document.getElementById('preview_rendement');
+    const btnSubmit = document.getElementById('btn_submit_prod');
+
+    function verifierCreation() {
+        const option = selectBrut.options[selectBrut.selectedIndex];
+        const stockMax = option ? (parseInt(option.getAttribute('data-stock')) || 0) : 0;
+        const qBrute = parseInt(qteBruteInput.value) || 0;
+        const qFinie = parseInt(qteFinieInput.value) || 0;
+
+        let valide = true;
+
+        if (selectBrut.value !== "" && qBrute > stockMax) {
+            errStockBrut.innerText = `Stock insuffisant (maximum disponible : ${stockMax} sacs).`;
+            errStockBrut.classList.remove('d-none');
+            valide = false;
+        } else {
+            errStockBrut.classList.add('d-none');
+        }
+
+        if (qBrute > 0 && qFinie > qBrute) {
+            errRendement.classList.remove('d-none');
+            valide = false;
+        } else {
+            errRendement.classList.add('d-none');
+        }
+
+        if (qBrute > 0 && qFinie > 0 && qFinie <= qBrute) {
+            const pct = ((qFinie / qBrute) * 100).toFixed(1);
+            previewRendement.innerText = `Rendement estimé : ${pct} %`;
+        } else {
+            previewRendement.innerText = '';
+        }
+
+        btnSubmit.disabled = !valide;
+    }
+
+    selectBrut.addEventListener('change', verifierCreation);
+    qteBruteInput.addEventListener('input', verifierCreation);
+    qteFinieInput.addEventListener('input', verifierCreation);
+
+    // 2. Validation temps réel sur chaque modale de modification
+    document.querySelectorAll('.form-edit-prod').forEach(form => {
+        const selBrut = form.querySelector('.edit-select-brut');
+        const inBrute = form.querySelector('.edit-qte-brute');
+        const inFinie = form.querySelector('.edit-qte-finie');
+        const errBrut = form.querySelector('.edit-err-brut');
+        const errFini = form.querySelector('.edit-err-fini');
+        const btnSave = form.querySelector('.edit-btn-submit');
+
+        function verifierEdition() {
+            const opt = selBrut.options[selBrut.selectedIndex];
+            const maxDispo = opt ? (parseInt(opt.getAttribute('data-stock')) || 0) : 0;
+            const qB = parseInt(inBrute.value) || 0;
+            const qF = parseInt(inFinie.value) || 0;
+            let ok = true;
+
+            if (qB > maxDispo) {
+                errBrut.innerText = `Stock insuffisant (maximum disponible : ${maxDispo} sacs).`;
+                errBrut.classList.remove('d-none');
+                ok = false;
+            } else {
+                errBrut.classList.add('d-none');
+            }
+
+            if (qB > 0 && qF > qB) {
+                errFini.classList.remove('d-none');
+                ok = false;
+            } else {
+                errFini.classList.add('d-none');
+            }
+
+            btnSave.disabled = !ok;
+        }
+
+        selBrut.addEventListener('change', verifierEdition);
+        inBrute.addEventListener('input', verifierEdition);
+        inFinie.addEventListener('input', verifierEdition);
+        verifierEdition();
+    });
+</script>
 {% endblock %}
