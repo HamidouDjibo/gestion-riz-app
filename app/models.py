@@ -11,6 +11,17 @@ class StatutCommande(str, enum.Enum):
     EN_ROUTE = "En route"
     LIVREE = "Livrée"
 
+class PaiementCommande(Base):
+    __tablename__ = "paiements_commandes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    commande_id = Column(Integer, ForeignKey("commandes.id"), nullable=False)
+    montant = Column(Integer, nullable=False)
+    date_paiement = Column(DateTime, default=datetime.now, nullable=False)
+    mode_paiement = Column(String, default="Espèces")  # Espèces, Mobile Money, Virement, Chèque
+    note = Column(String, nullable=True)
+
+    commande = relationship("Commande", back_populates="paiements")
 
 class Client(Base):
     __tablename__ = "clients"
@@ -59,7 +70,8 @@ class Commande(Base):
     statut = Column(Enum(StatutCommande), default=StatutCommande.VALIDEE, nullable=False)
     taux_tva = Column(Float, default=18.0, nullable=False)
     montant_paye = Column(Integer, default=0, nullable=False)
-
+    statut_livraison = Column(String, default="EN_COURS")  # "EN_COURS" ou "LIVREE"
+    paiements = relationship("PaiementCommande", back_populates="commande", cascade="all, delete-orphan")
     client_id = Column(Integer, ForeignKey("clients.id"), nullable=False)
 
     # Relations

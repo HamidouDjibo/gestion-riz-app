@@ -8,6 +8,7 @@ from pathlib import Path
 from app.database import engine
 from app import models
 from app.routers import clients, produits, commandes, production
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 from datetime import datetime
 from .database import get_db
@@ -18,6 +19,12 @@ from sqlalchemy.orm import Session as DBSession
 
 # Création des tables
 models.Base.metadata.create_all(bind=engine)
+with engine.connect() as conn:
+    try:
+        conn.execute(text("ALTER TABLE commandes ADD COLUMN statut_livraison VARCHAR DEFAULT 'EN_COURS'"))
+        conn.commit()
+    except Exception:
+        pass
 
 # =========================================================
 # 1. DÉMARRAGE DE L'APPLICATION (Une seule fois !)

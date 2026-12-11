@@ -1,41 +1,95 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% if error %}
+<div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+    <strong>⚠️ Erreur :</strong> {{ error }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+</div>
+{% endif %}
+
+{% if success %}
+<div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+    <strong>✅ Succès :</strong> {{ success }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+</div>
+{% endif %}
+
 <div class="row">
     <div class="col-12">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h3 class="mb-0">📦 Historique des Ventes</h3>
-            <a href="/commandes/" class="btn btn-primary">Nouvelle Commande (Caisse)</a>
+            <h3 class="mb-0">📦 Historique & Suivi des Commandes</h3>
+            <a href="/commandes/" class="btn btn-primary fw-bold">+ Nouvelle Commande (Caisse)</a>
         </div>
 
         <div class="card shadow-sm border-0">
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0">
+                    <table class="table table-hover align-middle mb-0">
                         <thead class="table-dark">
                             <tr>
-                                <th>Référence</th>
+                                <th>Réf & Date</th>
                                 <th>Client</th>
-                                <th>Total HT</th>
-                                <th>Total TTC</th>
-                                <th>Actions</th>
+                                <th class="text-end">Total TTC</th>
+                                <th class="text-end">Déjà Payé</th>
+                                <th class="text-end">Reste à Payer</th>
+                                <th class="text-center">Paiement</th>
+                                <th class="text-center">Livraison</th>
+                                <th class="text-end">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for cmd in commandes %}
                             <tr>
-                                <td><span class="badge bg-secondary fs-6">{{ cmd.reference }}</span></td>
-                                <td class="fw-bold">{{ cmd.client }}</td>
-                                <td>{{ "{:,.0f}".format(cmd.total_ht).replace(',', ' ') }} FCFA</td>
-                                <td class="text-primary fw-bold">{{ "{:,.0f}".format(cmd.total_ttc).replace(',', ' ') }} FCFA</td>
                                 <td>
-                                    <!-- Ce bouton servira pour la toute dernière étape (La facture PDF) -->
-                                    <<a href="/commandes/{{ cmd.id }}" class="btn btn-sm btn-outline-info">Voir Détail</a>
+                                    <span class="badge bg-secondary fs-6">{{ cmd.reference }}</span><br>
+                                    {% if cmd.date_creation %}
+                                    <small class="text-muted">{{ cmd.date_creation.strftime('%d/%m/%Y') }}</small>
+                                    {% endif %}
+                                </td>
+                                <td class="fw-bold">{{ cmd.client }}</td>
+                                <td class="text-end fw-bold">
+                                    {{ "{:,.0f}".format(cmd.total_ttc).replace(',', ' ') }} FCFA
+                                </td>
+                                <td class="text-end text-success fw-bold">
+                                    {{ "{:,.0f}".format(cmd.montant_paye).replace(',', ' ') }} FCFA
+                                </td>
+                                <td class="text-end fw-bold {% if cmd.reste_a_payer > 0 %}text-danger{% else %}text-muted{% endif %}">
+                                    {{ "{:,.0f}".format(cmd.reste_a_payer).replace(',', ' ') }} FCFA
+                                </td>
+                                <td class="text-center">
+                                    {% if cmd.statut_paiement == "Soldé" %}
+                                        <span class="badge bg-success">✅ Soldé</span>
+                                    {% elif cmd.statut_paiement == "Partiel" %}
+                                        <span class="badge bg-warning text-dark">⏳ Partiel</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">❌ Non payé</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if cmd.statut_livraison == "LIVREE" %}
+                                        <span class="badge bg-primary">🚚 Livrée</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">🔄 En cours</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button"
+                                            class="btn btn-sm btn-primary me-1"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalSuivi{{ cmd.id }}">
+                                        💳 Suivi / Encaisser
+                                    </button>
+                                    <a href="/commandes/{{ cmd.id }}" class="btn btn-sm btn-outline-dark">
+                                        📄 Facture
+                                    </a>
                                 </td>
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4">Aucune commande enregistrée pour le moment.</td>
+                                <td colspan="8" class="text-center text-muted py-4">
+                                    Aucune commande enregistrée pour le moment.
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -45,4 +99,180 @@
         </div>
     </div>
 </div>
+
+<!-- MODALES DE SUIVI (LIVRAISON + VERSEMENTS ÉCHELONNÉS) -->
+{% for cmd in commandes %}
+<div class="modal fade" id="modalSuivi{{ cmd.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">
+                    Suivi de la commande <span class="text-info">{{ cmd.reference }}</span> — {{ cmd.client }}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <!-- 1. SYNTHÈSE FINANCIÈRE -->
+                <div class="row text-center mb-4 g-2">
+                    <div class="col-4">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Total Commande (TTC)</small>
+                            <strong class="fs-5">{{ "{:,.0f}".format(cmd.total_ttc).replace(',', ' ') }} FCFA</strong>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Total Encaissé</small>
+                            <strong class="fs-5 text-success">{{ "{:,.0f}".format(cmd.montant_paye).replace(',', ' ') }} FCFA</strong>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Reste à Payer</small>
+                            <strong class="fs-5 {% if cmd.reste_a_payer > 0 %}text-danger{% else %}text-success{% endif %}">
+                                {{ "{:,.0f}".format(cmd.reste_a_payer).replace(',', ' ') }} FCFA
+                            </strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. STATUT DE LIVRAISON -->
+                <div class="card mb-4 border-primary">
+                    <div class="card-body py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <strong>🚚 État de la livraison :</strong>
+                            {% if cmd.statut_livraison == "LIVREE" %}
+                                <span class="badge bg-primary ms-1">Livrée au client</span>
+                            {% else %}
+                                <span class="badge bg-secondary ms-1">En cours de préparation / livraison</span>
+                            {% endif %}
+                        </div>
+                        <form action="/commandes/{{ cmd.id }}/livraison" method="POST" class="d-flex gap-2">
+                            <select name="statut_livraison" class="form-select form-select-sm" style="width: auto;">
+                                <option value="EN_COURS" {% if cmd.statut_livraison != "LIVREE" %}selected{% endif %}>
+                                    🔄 En cours
+                                </option>
+                                <option value="LIVREE" {% if cmd.statut_livraison == "LIVREE" %}selected{% endif %}>
+                                    🚚 Livrée
+                                </option>
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-outline-primary fw-bold">Mettre à jour</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- 3. HISTORIQUE DES VERSEMENTS -->
+                <h6 class="fw-bold border-bottom pb-2">📅 Historique des versements effectués</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table table-sm table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date du paiement</th>
+                                <th>Mode</th>
+                                <th>Note</th>
+                                <th class="text-end">Montant</th>
+                                <th class="text-center" style="width: 50px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in cmd.paiements %}
+                            <tr>
+                                <td>{{ p.date_paiement.strftime('%d/%m/%Y') }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ p.mode_paiement }}</span></td>
+                                <td class="text-muted small">{{ p.note or '—' }}</td>
+                                <td class="text-end fw-bold text-success">
+                                    + {{ "{:,.0f}".format(p.montant).replace(',', ' ') }} FCFA
+                                </td>
+                                <td class="text-center">
+                                    <form action="/commandes/{{ cmd.id }}/paiement/{{ p.id }}/supprimer" method="POST"
+                                          onsubmit="return confirm('Supprimer ce versement de {{ p.montant }} FCFA ?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-1" title="Annuler ce versement">
+                                            🗑️
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted small py-2">
+                                    {% if cmd.montant_paye > 0 %}
+                                        Acompte initial de {{ "{:,.0f}".format(cmd.montant_paye).replace(',', ' ') }} FCFA enregistré à la création.
+                                    {% else %}
+                                        Aucun versement enregistré pour cette commande.
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 4. ENREGISTRER UN NOUVEAU VERSEMENT -->
+                {% if cmd.reste_a_payer > 0 %}
+                <div class="card bg-light border-success">
+                    <div class="card-header bg-success text-white py-2">
+                        <strong>➕ Enregistrer un nouveau versement</strong>
+                    </div>
+                    <div class="card-body">
+                        <form action="/commandes/{{ cmd.id }}/paiement" method="POST">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Montant versé (FCFA)</label>
+                                    <input type="number"
+                                           class="form-control"
+                                           name="montant"
+                                           min="1"
+                                           max="{{ cmd.reste_a_payer }}"
+                                           placeholder="Max : {{ cmd.reste_a_payer }}"
+                                           required>
+                                    <small class="text-muted">
+                                        Reste maximum autorisé : {{ "{:,.0f}".format(cmd.reste_a_payer).replace(',', ' ') }} FCFA
+                                    </small>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Date du paiement</label>
+                                    <input type="date"
+                                           class="form-control"
+                                           name="date_paiement"
+                                           value="{{ date_aujourdhui }}"
+                                           required>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label">Mode de règlement</label>
+                                    <select name="mode_paiement" class="form-select">
+                                        <option value="Espèces">Espèces</option>
+                                        <option value="Mobile Money">Mobile Money (Wave / OM / MTN)</option>
+                                        <option value="Virement">Virement bancaire</option>
+                                        <option value="Chèque">Chèque</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="form-label">Observation (Facultatif)</label>
+                                    <input type="text" class="form-control" name="note" placeholder="Ex: 2ème tranche, reçu par...">
+                                </div>
+                            </div>
+                            <div class="mt-3 text-end">
+                                <button type="submit" class="btn btn-success fw-bold">
+                                    Valider ce versement
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% else %}
+                <div class="alert alert-success text-center mb-0 fw-bold">
+                    ✅ Cette commande est intégralement soldée (0 FCFA restant).
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="modal-footer">
+                <a href="/commandes/{{ cmd.id }}" class="btn btn-outline-dark">📄 Voir / Imprimer la Facture</a>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
 {% endblock %}
